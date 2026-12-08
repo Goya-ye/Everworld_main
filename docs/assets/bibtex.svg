@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="48" viewBox="0 0 144 48" role="img" aria-labelledby="title">
+  <title id="title">BibTeX</title>
+  <rect x=".5" y=".5" width="143" height="47" rx="10" fill="#ffffff" stroke="#c2d4c7"/>
+  <g transform="translate(13 10)" fill="none" stroke="#173f36" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H7q-3 0-3 4v3q0 4-3 4 3 0 3 4v3q0 4 3 4h2M19 3h2q3 0 3 4v3q0 4 3 4-3 0-3 4v3q0 4-3 4h-2"/><circle cx="14" cy="14" r="1.5" fill="#173f36" stroke="none"/></g>
+  <text x="51" y="30.5" fill="#173f36" font-size="19" font-family="Georgia, 'Times New Roman', 'DejaVu Serif', serif">BibTeX</text>
+</svg>

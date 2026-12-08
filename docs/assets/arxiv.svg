@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="48" viewBox="0 0 172 48" role="img" aria-labelledby="title">
+  <title id="title">arXiv Paper - coming soon</title>
+  <rect x=".5" y=".5" width="171" height="47" rx="10" fill="#ffffff" stroke="#c2d4c7"/>
+  <g transform="translate(13 10)" fill="none" stroke="#173f36" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 15 22M20 5 5 22M9 5l15 22" fill="none" stroke="#bd3438" stroke-width="2.2" stroke-linecap="round"/></g>
+  <text x="51" y="30.5" fill="#173f36" font-size="19" font-family="Georgia, 'Times New Roman', 'DejaVu Serif', serif">arXiv Paper</text>
+</svg>

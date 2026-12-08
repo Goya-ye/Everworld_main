@@ -1,0 +1,323 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp"
+        },
+        "region_xyxy": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Xyxy"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "reason"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "c2w": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "C2W",
+          "type": "array"
+        },
+        "intrinsics": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Intrinsics",
+          "type": "array"
+        },
+        "world_version": {
+          "default": 0,
+          "title": "World Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "default": "reconstructed",
+          "enum": [
+            "reconstructed",
+            "localized",
+            "planned"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "c2w",
+        "intrinsics"
+      ],
+      "title": "Pose",
+      "type": "object"
+    },
+    "ProjectionSource": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "start",
+            "anchor",
+            "target",
+            "connection",
+            "context"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Unified core evidence: geometry/region and appearance this observed RGB contributes along the full action-centered camera route. Core RGB is a Wan candidate by default.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "state_reason": {
+          "description": "Per-region reliability, not whole-cut recency: identify clear static-layout evidence, occluded/unknown areas and actual object changes. Explain why older unchanged evidence remains valid and flag unexplained newer drift; do not treat masks or generated repairs as observed geometry.",
+          "minLength": 1,
+          "title": "State Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame_id",
+        "role",
+        "reason",
+        "state_reason"
+      ],
+      "title": "ProjectionSource",
+      "type": "object"
+    },
+    "RouteTiming": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "time": {
+          "description": "Seconds on the full output-video timeline, including continuation.",
+          "minimum": 0,
+          "title": "Time",
+          "type": "number"
+        },
+        "pose_index": {
+          "description": "Index into anchor_frame_ids followed by explore_poses. Repeat an index at a later time for a hold.",
+          "minimum": 0,
+          "title": "Pose Index",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Action/camera stage ending at this time; explain holds too.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "pose_index",
+        "reason"
+      ],
+      "title": "RouteTiming",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "mode": {
+      "description": "stay permits same-scene camera movement and planned poses; retrace follows selected necessary historical camera anchors; explore handles first passage through an observed but untraversed connection or extends into unknown space. Returning to a known object does not itself require camera retrace.",
+      "enum": [
+        "stay",
+        "retrace",
+        "explore"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "anchor_frame_ids": {
+      "description": "Ordered mandatory historical CAMERA views, starting at the actual current tail. Fresh joint routes resolve each selected frame to its current joint-reconstruction extrinsics, preserving historical records and lens intrinsics; legacy routes use saved poses. Do not invent a replacement angle for a selected view. Core evidence/environment RGB is not automatically a waypoint; explain every additional anchor and retain necessary connections or explicit retrace.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Anchor Frame Ids",
+      "type": "array"
+    },
+    "scene_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Scene Ids",
+      "type": "array"
+    },
+    "transition_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Transition Ids",
+      "type": "array"
+    },
+    "endpoint_frame_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Applicable historical camera at the actual route endpoint, after inspecting target evidence. If it exists, MUST select it as the final anchor AND final visited pose, not merely projection evidence. A previously visible target location requires a historical endpoint unless evidence shows relocation, blocked access, changed layout or a different location. Closer, centered or differently oriented framing is not a reason to reject it. Null only when no applicable historical endpoint exists (including genuine exploration); explain in endpoint_reason. Legacy saved routes may omit this decision.",
+      "title": "Endpoint Frame Id"
+    },
+    "endpoint_reason": {
+      "default": "",
+      "description": "Required for fresh timed routes: identify the actual destination and inspected historical endpoint evidence, or explain why no applicable historical endpoint camera exists. Choose the historical view of the actual target location; other context/appearance frames remain evidence only. Composition preferences cannot justify rejecting an observed target endpoint.",
+      "title": "Endpoint Reason",
+      "type": "string"
+    },
+    "rationale": {
+      "description": "Explain the action-centered route and, by frame ID, why each historical anchor after the tail must be visited rather than used as core evidence only. Necessary connection/traversal constraints, an applicable historical endpoint camera, or explicit camera retrace justify waypoints; target recognition or broad RGB coverage alone does not. Explain any necessary detours or turn reversals.",
+      "title": "Rationale",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "explore_poses": {
+      "description": "Additional planned camera poses, also allowed within a known scene using mode=stay. Appended after anchor_frame_ids in timeline indexing; do not relabel planned cameras as measured historical anchors.",
+      "items": {
+        "$ref": "#/$defs/Pose"
+      },
+      "title": "Explore Poses",
+      "type": "array"
+    },
+    "waypoint_order": {
+      "description": "Optional traversal order of indices into anchor_frame_ids followed by explore_poses. Empty means natural index order. Otherwise use every index exactly once, start at0, retain historical anchor relative order; planned poses may be inserted BETWEEN anchors to follow a real bend or avoid an obstacle. timeline follows this order, with repeated adjacent indices only for holds. No automatic route insertion or collision avoidance.",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Waypoint Order",
+      "type": "array"
+    },
+    "target_scene_description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Scene Description"
+    },
+    "timeline": {
+      "description": "Full output timeline from0 to requested duration; visit every pose in waypoint_order (natural index order if empty), including stationary stages. Required for new preparations; empty only for legacy records.",
+      "items": {
+        "$ref": "#/$defs/RouteTiming"
+      },
+      "title": "Timeline",
+      "type": "array"
+    },
+    "projection_sources": {
+      "description": "Unified core evidence for BOTH geometry and Wan RGB: includes every route anchor plus target-identifying RGB and needed connection/context views. Inclusion here does NOT make a camera waypoint; only anchor_frame_ids imposes historical camera visits. Core images default to upload after state edits; explicit justified omissions only. Automatically added temporal neighbors are geometry-only. Separate reconstruction and Wan budgets.",
+      "items": {
+        "$ref": "#/$defs/ProjectionSource"
+      },
+      "title": "Projection Sources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "mode",
+    "anchor_frame_ids",
+    "scene_ids",
+    "transition_ids",
+    "rationale",
+    "evidence"
+  ],
+  "title": "RoutePlan",
+  "type": "object"
+}

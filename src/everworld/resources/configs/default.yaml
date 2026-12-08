@@ -1,0 +1,104 @@
+brain:
+  backend: codex_app_server
+  model: gpt-6.1-sol
+  effort: medium
+  service_tier: priority  # Codex Fast; same model/effort, higher allowance usage.
+  timeout_seconds: 240
+  max_tool_rounds: 12
+  max_recovery_rounds: 6  # Bounded additional reasoning after correctable failures.
+planner:
+  target_duration: 15
+  max_rounds: 6  # Read-only reasoning/accepted-frame inspection; inherits brain model.
+image_editor:
+  backend: codex_imagegen
+  model: gpt-6.1-sol
+  effort: medium
+  timeout_seconds: 600
+  max_parallel_edits: 4
+wan:
+  model: wan3.0-video
+  api_base: ""  # Your enabled Wan workspace API base, or DASHSCOPE_API_BASE.
+  upload_policy_url: https://dashscope.aliyuncs.com/api/v1/uploads
+  api_key_file: dashscope_apikey.txt
+  resolution: 480P
+  duration: 5
+  ratio: '16:9'
+  audio: false
+  prompt_extend: false
+  upload_routes: [overseas, global, original]
+  reference_budget: 9
+  max_input_video_seconds: 15
+  max_total_video_seconds: 30
+  continuation_seconds: 1
+  poll_seconds: 10
+  timeout_seconds: 1200
+sam3:
+  max_recovery_rounds: 2  # Mask-plan corrections after ingestion alignment or format failures.
+  repo: vendor/sam3
+  checkpoint: models/sam3/sam3.pt
+  device: cuda
+  default_concepts: [person, animal]
+  dilation_pixels: 3
+  image_feature_cache_mib: 4096  # Job-scoped CPU image features; 0 disables reuse.
+vggt:
+  repo: vendor/vggt-omega
+  checkpoint: models/vggt-omega/vggt_omega_1b_512.pt
+  resolution: 512
+  max_frames: 12
+  confidence_percentile: 20
+  depth_edge_rtol: 0.10
+geometry:
+  joint_route_reconstruction: true
+  projection_max_frames: 64  # Combined cores + neighbors; ingestion keeps vggt.max_frames.
+  projection_neighbor_seconds: 3.0
+  sample_fps: 4
+  max_translation_speed: 0.5
+  max_rotation_deg_per_second: 25
+  render_backend: auto
+  render_cuda_min_points: 20000
+  render_fps: 24
+  # Projection width follows wan.ratio; render_height controls resolution.
+  render_height: 480
+  voxel_size: 0.025
+  alignment_max_relative_rmse: 0.08
+  minimum_alignment_points: 30
+  point_radius: 1
+stitch:
+  overlap_seconds: 1
+  maximum_fb_error: 2.0
+  minimum_valid_fraction: 0.25
+  maximum_photometric_error: 35
+runtime:
+  work_root: .
+  preview_directory: previews
+  incremental_brain_context: true
+  brain_snapshot_interval: 6
+  compact_instance_mask_context: true
+  persistent_model_workers: true
+  model_worker_idle_seconds: 600
+  parallel_prepare_tools: true
+  cleanup_temporary_files: true
+  projection_cache_max_mib: 2048
+  reuse_vggt_model: true
+  prewarm_vggt_cpu: true
+  vggt_load_mode: meta_mmap
+  model_worker_timeout_seconds: 900
+  rgbd_compression_level: 1
+  run_root: run
+  seed: 42
+verifier:
+  model: gpt-6.1-sol
+  effort: medium
+  service_tier: priority
+  timeout_seconds: 240
+  sample_fps: 2
+  max_frames: 96
+  max_state_frames: 8
+  detail_fps: 8
+  detail_window_seconds: 1.5
+  max_detail_requests: 4
+  max_rounds: 3
+  max_revisions: 2  # Initial generation plus at most two revisions per cut.
+workflow:
+  mode: normal
+  max_cuts: 100  # Safety bound; reaching it pauses rather than claims completion.

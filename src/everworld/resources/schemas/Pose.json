@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "c2w": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "C2W",
+      "type": "array"
+    },
+    "intrinsics": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Intrinsics",
+      "type": "array"
+    },
+    "world_version": {
+      "default": 0,
+      "title": "World Version",
+      "type": "integer"
+    },
+    "provenance": {
+      "default": "reconstructed",
+      "enum": [
+        "reconstructed",
+        "localized",
+        "planned"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "required": [
+    "c2w",
+    "intrinsics"
+  ],
+  "title": "Pose",
+  "type": "object"
+}

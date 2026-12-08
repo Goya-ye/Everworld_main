@@ -1,0 +1,2160 @@
+{
+  "$defs": {
+    "Call_connections": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "connections",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/Connections"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_connections",
+      "type": "object"
+    },
+    "Call_cutout": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "cutout",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/Cutout"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_cutout",
+      "type": "object"
+    },
+    "Call_edit_frame": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "edit_frame",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/EditRequest"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_edit_frame",
+      "type": "object"
+    },
+    "Call_inspect": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "inspect",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/Inspect"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_inspect",
+      "type": "object"
+    },
+    "Call_localize_frames": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "localize_frames",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/LocalizeFrames"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_localize_frames",
+      "type": "object"
+    },
+    "Call_locate_object": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "locate_object",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/LocateObject"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_locate_object",
+      "type": "object"
+    },
+    "Call_plan_route": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "plan_route",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/RoutePlan"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_plan_route",
+      "type": "object"
+    },
+    "Call_prepare_wan": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "prepare_wan",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/PrepareWan"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_prepare_wan",
+      "type": "object"
+    },
+    "Call_project_view": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "project_view",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/ProjectView"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_project_view",
+      "type": "object"
+    },
+    "Call_read_context": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "read_context",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/ReadContext"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_read_context",
+      "type": "object"
+    },
+    "Call_register_frames": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "register_frames",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/RegisterFramesInput"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_register_frames",
+      "type": "object"
+    },
+    "Call_retrieve": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "retrieve",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/Retrieve"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_retrieve",
+      "type": "object"
+    },
+    "Call_set_character": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "set_character",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/SetCharacter"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_set_character",
+      "type": "object"
+    },
+    "Call_spatial_hints": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "spatial_hints",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/SpatialHints"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_spatial_hints",
+      "type": "object"
+    },
+    "Call_update_memory": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "name": {
+          "const": "update_memory",
+          "title": "Name",
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/UpdateMemoryInput"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "title": "Call_update_memory",
+      "type": "object"
+    },
+    "Connections": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "from_scene": {
+          "title": "From Scene",
+          "type": "string"
+        },
+        "to_scene": {
+          "title": "To Scene",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_scene",
+        "to_scene"
+      ],
+      "title": "Connections",
+      "type": "object"
+    },
+    "Cutout": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "mask_artifact_id": {
+          "title": "Mask Artifact Id",
+          "type": "string"
+        },
+        "box_xyxy": {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Box Xyxy",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "mask_artifact_id",
+        "box_xyxy",
+        "evidence"
+      ],
+      "title": "Cutout",
+      "type": "object"
+    },
+    "DynamicStateInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "visible",
+            "occluded",
+            "contained",
+            "removed",
+            "consumed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "last_visible_frame_id": {
+          "title": "Last Visible Frame Id",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/FrameEvidence"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "position_world": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Position World"
+        },
+        "orientation_xyzw": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Orientation Xyzw"
+        },
+        "support_object": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support Object"
+        },
+        "state_version": {
+          "default": 1,
+          "title": "State Version",
+          "type": "integer"
+        },
+        "source": {
+          "default": "observed",
+          "enum": [
+            "observed",
+            "user_requested",
+            "inferred"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_id",
+        "scene_id",
+        "description",
+        "status",
+        "last_visible_frame_id",
+        "evidence"
+      ],
+      "title": "DynamicStateInput",
+      "type": "object"
+    },
+    "EditRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "target_artifact_id": {
+          "title": "Target Artifact Id",
+          "type": "string"
+        },
+        "purpose": {
+          "enum": [
+            "environment",
+            "anchor",
+            "character",
+            "object_appearance"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "instruction": {
+          "title": "Instruction",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "For each relevant region, cite the inspected clear source and reason: static detail to preserve, evidenced/requested change, or unresolved occlusion. Use source-image region_xyxy when helpful. Historical RGB can support a region hidden or drifted in the target; edited support is not independent observation.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "supporting_artifact_ids": {
+          "description": "At most4 attached supports besides target. Prioritize clear historical RGB for hidden/drifted static regions plus necessary current-state/projection evidence. For object_appearance, target and supports must be accepted ORIGINAL RGB showing the object, not edited images or projections. A support-only view need not become a Wan reference or camera waypoint.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Supporting Artifact Ids",
+          "type": "array"
+        },
+        "object_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Object Ids",
+          "type": "array"
+        },
+        "spatial_constraints": {
+          "description": "Target-view placement, landmarks, boundaries, scale, support and occlusion. Map each regional evidence source into this camera; preserve static details and apply actual changes separately. State uncertain correspondence rather than inventing geometry.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Spatial Constraints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "target_artifact_id",
+        "purpose",
+        "instruction",
+        "evidence"
+      ],
+      "title": "EditRequest",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp"
+        },
+        "region_xyxy": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Xyxy"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "reason"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "FrameEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "description": "Existing observed frame ID. The harness resolves its ORIGINAL RGB hash and original frame index; never an edited view, mask or projection.",
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "region_xyxy": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Xyxy"
+        }
+      },
+      "required": [
+        "frame_id",
+        "reason"
+      ],
+      "title": "FrameEvidence",
+      "type": "object"
+    },
+    "Inspect": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Artifact Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifact_ids"
+      ],
+      "title": "Inspect",
+      "type": "object"
+    },
+    "LocalizeFrames": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Frame Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "frame_ids"
+      ],
+      "title": "LocalizeFrames",
+      "type": "object"
+    },
+    "LocateObject": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "pixels": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Pixels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "frame_id",
+        "pixels"
+      ],
+      "title": "LocateObject",
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "c2w": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "C2W",
+          "type": "array"
+        },
+        "intrinsics": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Intrinsics",
+          "type": "array"
+        },
+        "world_version": {
+          "default": 0,
+          "title": "World Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "default": "reconstructed",
+          "enum": [
+            "reconstructed",
+            "localized",
+            "planned"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "c2w",
+        "intrinsics"
+      ],
+      "title": "Pose",
+      "type": "object"
+    },
+    "PrepareWan": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "minItems": 1,
+          "title": "References",
+          "type": "array"
+        },
+        "selection": {
+          "$ref": "#/$defs/ReferenceSelection"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "route_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RouteReview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "prompt",
+        "references",
+        "selection"
+      ],
+      "title": "PrepareWan",
+      "type": "object"
+    },
+    "ProjectView": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "scene_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scene Ids",
+          "type": "array"
+        },
+        "transition_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Transition Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "frame_id",
+        "scene_ids"
+      ],
+      "title": "ProjectView",
+      "type": "object"
+    },
+    "ProjectionSource": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "start",
+            "anchor",
+            "target",
+            "connection",
+            "context"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Unified core evidence: geometry/region and appearance this observed RGB contributes along the full action-centered camera route. Core RGB is a Wan candidate by default.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "state_reason": {
+          "description": "Per-region reliability, not whole-cut recency: identify clear static-layout evidence, occluded/unknown areas and actual object changes. Explain why older unchanged evidence remains valid and flag unexplained newer drift; do not treat masks or generated repairs as observed geometry.",
+          "minLength": 1,
+          "title": "State Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame_id",
+        "role",
+        "reason",
+        "state_reason"
+      ],
+      "title": "ProjectionSource",
+      "type": "object"
+    },
+    "RGBGuidedPassage": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "transition_id": {
+          "description": "Actual recorded connection on this route, even if not previously traversed. RGB proves its visible opening/approach, not precise 3D geometry.",
+          "minLength": 1,
+          "title": "Transition Id",
+          "type": "string"
+        },
+        "frame_ids": {
+          "description": "Inspected ORIGINAL accepted connection frames in the unified core set; not invented or edited geometry.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Frame Ids",
+          "type": "array"
+        },
+        "reference_artifact_ids": {
+          "description": "Selected Wan scene RGB references derived from these same original views, including same-view edits. Projection/character images cannot substitute for this evidence.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Reference Artifact Ids",
+          "type": "array"
+        },
+        "visible_connection": {
+          "description": "What the original RGB clearly shows: open passage, approach and connection direction. Explain actual visual evidence, not merely that the requested destination exists.",
+          "minLength": 1,
+          "title": "Visible Connection",
+          "type": "string"
+        },
+        "geometry_limitation": {
+          "description": "Which depth/doorway coordinates are low-confidence, filtered or missing; do not claim RGB makes them measured.",
+          "minLength": 1,
+          "title": "Geometry Limitation",
+          "type": "string"
+        },
+        "planned_passage": {
+          "description": "How additional planned cameras continue from reliable geometry through this RGB-evidenced opening into uncertain space; identify uncertainty and concrete passage/landmarks for the final prompt.",
+          "minLength": 1,
+          "title": "Planned Passage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transition_id",
+        "frame_ids",
+        "reference_artifact_ids",
+        "visible_connection",
+        "geometry_limitation",
+        "planned_passage"
+      ],
+      "title": "RGBGuidedPassage",
+      "type": "object"
+    },
+    "ReadContext": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "section": {
+          "default": "full",
+          "enum": [
+            "full",
+            "instance_masks"
+          ],
+          "title": "Section",
+          "type": "string"
+        },
+        "manifest_artifact_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manifest Artifact Id"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Id"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "ReadContext",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "voice_character": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For a voice reference, the exact character name from the available voice catalog; otherwise null.",
+          "title": "Voice Character"
+        },
+        "kind": {
+          "enum": [
+            "character",
+            "continuation",
+            "projection",
+            "destination",
+            "transition",
+            "environment",
+            "cutout",
+            "object_appearance",
+            "voice"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "media_type": {
+          "enum": [
+            "reference_image",
+            "reference_video",
+            "reference_audio"
+          ],
+          "title": "Media Type",
+          "type": "string"
+        },
+        "duration": {
+          "default": 0,
+          "title": "Duration",
+          "type": "number"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "number"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "kind",
+        "media_type",
+        "reason"
+      ],
+      "title": "Reference",
+      "type": "object"
+    },
+    "ReferenceCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "current",
+            "start",
+            "destination",
+            "transition",
+            "intermediate"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "transition_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recorded route transition ID, including observed but untraversed connections. For an unobserved entrance on an explore route, null is allowed only with empty frame_ids, selected_artifact_ids and covered_by; explain the lack of observations in reason.",
+          "title": "Transition Id"
+        },
+        "frame_ids": {
+          "description": "One observed candidate frame per decision, including omitted views. Empty only if this role has no eligible observed candidate.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "title": "Frame Ids",
+          "type": "array"
+        },
+        "selected_artifact_ids": {
+          "description": "Final RGB references selected for this role; empty means omitted.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Selected Artifact Ids",
+          "type": "array"
+        },
+        "covered_by": {
+          "description": "Selected reference hashes that compensate for omitted views, if any.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Covered By",
+          "type": "array"
+        },
+        "omission_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "continuation_covered",
+                "rgb_covered",
+                "out_of_view",
+                "budget"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required for omitted unified core frames: sufficient continuation RGB; sufficient selected scene RGB; unique view outside the complete camera/action scope including reasonable following/turn/occlusion-release margin and unnecessary for spatial/connection understanding; or full Wan budget with explicit tradeoff. Projection/character alone cannot replace scene appearance.",
+          "title": "Omission Kind"
+        },
+        "reason": {
+          "description": "Concrete selection/omission reason, including information gained or lost. For out_of_view, explain irrelevance even under reasonable framing variation; exact projection exclusion alone is insufficient. Do not just say budget.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "reason"
+      ],
+      "title": "ReferenceCoverage",
+      "type": "object"
+    },
+    "ReferenceSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "speaking_characters": {
+          "description": "Characters who actually speak in this segment when audio is enabled. Use exact configured voice names where available; empty for no dialogue. Reserve their voice reference slots before selecting visual references.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Speaking Characters",
+          "type": "array"
+        },
+        "scene_mode": {
+          "enum": [
+            "same_scene",
+            "cross_scene"
+          ],
+          "title": "Scene Mode",
+          "type": "string"
+        },
+        "coverage": {
+          "items": {
+            "$ref": "#/$defs/ReferenceCoverage"
+          },
+          "minItems": 1,
+          "title": "Coverage",
+          "type": "array"
+        },
+        "unused_slots_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required when cross-scene selection leaves reference slots unused.",
+          "title": "Unused Slots Reason"
+        }
+      },
+      "required": [
+        "scene_mode",
+        "coverage"
+      ],
+      "title": "ReferenceSelection",
+      "type": "object"
+    },
+    "RegisterFramesInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "registrations": {
+          "items": {
+            "$ref": "#/$defs/RegistrationInput"
+          },
+          "title": "Registrations",
+          "type": "array"
+        },
+        "evidence_pool": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/FrameEvidence"
+              }
+            ]
+          },
+          "description": "Optional call-local named citations. Reuse a key in evidence lists only when the SAME evidence and reason apply. No cross-call references or inferred citations.",
+          "title": "Evidence Pool",
+          "type": "object"
+        }
+      },
+      "required": [
+        "registrations"
+      ],
+      "title": "RegisterFramesInput",
+      "type": "object"
+    },
+    "RegistrationInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "view_id": {
+          "title": "View Id",
+          "type": "string"
+        },
+        "roles": {
+          "description": "Only environment, anchor, dynamic, entry. Connections are Transition records, not a transition role. Describe interactions and tail observations in reason.",
+          "items": {
+            "enum": [
+              "environment",
+              "anchor",
+              "dynamic",
+              "entry"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Full evidence, frame_id+reason citations, or keys in evidence_pool. If omitted/empty, cite this registration original frame using its reason. Supply explicit supporting evidence for other views/regions.",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/FrameEvidence"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "end_frame_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional inclusive scene interval end in the same cut. Roles apply to frame_id; interval frames inherit scene only.",
+          "title": "End Frame Id"
+        }
+      },
+      "required": [
+        "frame_id",
+        "scene_id",
+        "view_id",
+        "roles",
+        "reason"
+      ],
+      "title": "RegistrationInput",
+      "type": "object"
+    },
+    "Retrieve": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        },
+        "limit": {
+          "default": 16,
+          "maximum": 24,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "Retrieve",
+      "type": "object"
+    },
+    "RoutePlan": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "stay permits same-scene camera movement and planned poses; retrace follows selected necessary historical camera anchors; explore handles first passage through an observed but untraversed connection or extends into unknown space. Returning to a known object does not itself require camera retrace.",
+          "enum": [
+            "stay",
+            "retrace",
+            "explore"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "anchor_frame_ids": {
+          "description": "Ordered mandatory historical CAMERA views, starting at the actual current tail. Fresh joint routes resolve each selected frame to its current joint-reconstruction extrinsics, preserving historical records and lens intrinsics; legacy routes use saved poses. Do not invent a replacement angle for a selected view. Core evidence/environment RGB is not automatically a waypoint; explain every additional anchor and retain necessary connections or explicit retrace.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Anchor Frame Ids",
+          "type": "array"
+        },
+        "scene_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scene Ids",
+          "type": "array"
+        },
+        "transition_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Transition Ids",
+          "type": "array"
+        },
+        "endpoint_frame_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Applicable historical camera at the actual route endpoint, after inspecting target evidence. If it exists, MUST select it as the final anchor AND final visited pose, not merely projection evidence. A previously visible target location requires a historical endpoint unless evidence shows relocation, blocked access, changed layout or a different location. Closer, centered or differently oriented framing is not a reason to reject it. Null only when no applicable historical endpoint exists (including genuine exploration); explain in endpoint_reason. Legacy saved routes may omit this decision.",
+          "title": "Endpoint Frame Id"
+        },
+        "endpoint_reason": {
+          "default": "",
+          "description": "Required for fresh timed routes: identify the actual destination and inspected historical endpoint evidence, or explain why no applicable historical endpoint camera exists. Choose the historical view of the actual target location; other context/appearance frames remain evidence only. Composition preferences cannot justify rejecting an observed target endpoint.",
+          "title": "Endpoint Reason",
+          "type": "string"
+        },
+        "rationale": {
+          "description": "Explain the action-centered route and, by frame ID, why each historical anchor after the tail must be visited rather than used as core evidence only. Necessary connection/traversal constraints, an applicable historical endpoint camera, or explicit camera retrace justify waypoints; target recognition or broad RGB coverage alone does not. Explain any necessary detours or turn reversals.",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "explore_poses": {
+          "description": "Additional planned camera poses, also allowed within a known scene using mode=stay. Appended after anchor_frame_ids in timeline indexing; do not relabel planned cameras as measured historical anchors.",
+          "items": {
+            "$ref": "#/$defs/Pose"
+          },
+          "title": "Explore Poses",
+          "type": "array"
+        },
+        "waypoint_order": {
+          "description": "Optional traversal order of indices into anchor_frame_ids followed by explore_poses. Empty means natural index order. Otherwise use every index exactly once, start at0, retain historical anchor relative order; planned poses may be inserted BETWEEN anchors to follow a real bend or avoid an obstacle. timeline follows this order, with repeated adjacent indices only for holds. No automatic route insertion or collision avoidance.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Waypoint Order",
+          "type": "array"
+        },
+        "target_scene_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scene Description"
+        },
+        "timeline": {
+          "description": "Full output timeline from0 to requested duration; visit every pose in waypoint_order (natural index order if empty), including stationary stages. Required for new preparations; empty only for legacy records.",
+          "items": {
+            "$ref": "#/$defs/RouteTiming"
+          },
+          "title": "Timeline",
+          "type": "array"
+        },
+        "projection_sources": {
+          "description": "Unified core evidence for BOTH geometry and Wan RGB: includes every route anchor plus target-identifying RGB and needed connection/context views. Inclusion here does NOT make a camera waypoint; only anchor_frame_ids imposes historical camera visits. Core images default to upload after state edits; explicit justified omissions only. Automatically added temporal neighbors are geometry-only. Separate reconstruction and Wan budgets.",
+          "items": {
+            "$ref": "#/$defs/ProjectionSource"
+          },
+          "title": "Projection Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "anchor_frame_ids",
+        "scene_ids",
+        "transition_ids",
+        "rationale",
+        "evidence"
+      ],
+      "title": "RoutePlan",
+      "type": "object"
+    },
+    "RouteReview": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "projection_artifact_id": {
+          "title": "Projection Artifact Id",
+          "type": "string"
+        },
+        "geometry_key": {
+          "title": "Geometry Key",
+          "type": "string"
+        },
+        "known_route_valid": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required true for new joint routes after checking reliable measured portions and RGB passage evidence for contradictions. This does NOT certify complete depth/collision freedom. Missing or low-confidence depth alone is not false: record visibly open connections with uncertain depth in rgb_guided_passages and continue with planned exploration. False for an observed closed wall/blocked passage, material conflict with reliable geometry, or missing necessary bend; repair those before submission. Legacy saved reviews may omit it.",
+          "title": "Known Route Valid"
+        },
+        "rgb_guided_passages": {
+          "description": "Explicit RGB-supported passage decisions where connection depth is insufficient. Empty when unnecessary. Keep real connection IDs and original source evidence; selected same-view RGB must reach Wan. This cannot override an observed obstruction or reliable geometry conflict.",
+          "items": {
+            "$ref": "#/$defs/RGBGuidedPassage"
+          },
+          "title": "Rgb Guided Passages",
+          "type": "array"
+        },
+        "geometry_conflicts": {
+          "description": "Unresolved positive contradictions such as crossing an observed solid wall, blocked passage or reliable measured misalignment. Nonempty blocks submission even with RGB-guided passages. Missing depth/point-cloud holes alone belong in limitations, not here.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Geometry Conflicts",
+          "type": "array"
+        },
+        "target_checks": {
+          "description": "Check action-target identity/location and visibility using fresh geometry plus observed RGB; do not treat geometry holes as success.",
+          "minLength": 1,
+          "title": "Target Checks",
+          "type": "string"
+        },
+        "camera_checks": {
+          "description": "Check complete route/holds/orientations and readable action framing against fresh geometry. Confirm an applicable historical endpoint is selected as the final visited camera, and return anchors retain their order/poses without extra large rotations merely to display an entrance. Assess necessity of each selected historical waypoint and unnecessary detours, movement reversals or large turn-and-return. Evidence coverage alone does not require visiting its source camera. Preserve necessary connections, explicit holds and selected historical views in the active geometry; check between-anchor travel for wall intersections and missing bends; revise/rerender an unnecessarily circuitous route before final review.",
+          "minLength": 1,
+          "title": "Camera Checks",
+          "type": "string"
+        },
+        "coverage_limitations": {
+          "description": "Remaining genuinely unobserved, uncertain or occluded areas; explain observed-target gaps rather than hiding them.",
+          "minLength": 1,
+          "title": "Coverage Limitations",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projection_artifact_id",
+        "geometry_key",
+        "target_checks",
+        "camera_checks",
+        "coverage_limitations"
+      ],
+      "title": "RouteReview",
+      "type": "object"
+    },
+    "RouteTiming": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "time": {
+          "description": "Seconds on the full output-video timeline, including continuation.",
+          "minimum": 0,
+          "title": "Time",
+          "type": "number"
+        },
+        "pose_index": {
+          "description": "Index into anchor_frame_ids followed by explore_poses. Repeat an index at a later time for a hold.",
+          "minimum": 0,
+          "title": "Pose Index",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Action/camera stage ending at this time; explain holds too.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "pose_index",
+        "reason"
+      ],
+      "title": "RouteTiming",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "visit_cut_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Visit Cut Ids",
+          "type": "array"
+        },
+        "frame_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Frame Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "description"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "SetCharacter": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "evidence"
+      ],
+      "title": "SetCharacter",
+      "type": "object"
+    },
+    "SpatialHints": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "world_points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "World Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "frame_id",
+        "world_points"
+      ],
+      "title": "SpatialHints",
+      "type": "object"
+    },
+    "TransitionInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "from_scene": {
+          "title": "From Scene",
+          "type": "string"
+        },
+        "to_scene": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "To Scene"
+        },
+        "frame_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Frame Ids",
+          "type": "array"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "traversed": {
+          "default": false,
+          "title": "Traversed",
+          "type": "boolean"
+        },
+        "evidence": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/FrameEvidence"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "from_scene",
+        "to_scene",
+        "frame_ids",
+        "description",
+        "evidence"
+      ],
+      "title": "TransitionInput",
+      "type": "object"
+    },
+    "UpdateMemoryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "scenes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Scene"
+          },
+          "title": "Scenes",
+          "type": "array"
+        },
+        "transitions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TransitionInput"
+          },
+          "title": "Transitions",
+          "type": "array"
+        },
+        "objects": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DynamicStateInput"
+          },
+          "title": "Objects",
+          "type": "array"
+        },
+        "evidence_pool": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/FrameEvidence"
+              }
+            ]
+          },
+          "description": "Optional call-local named citations. Reuse a key in evidence lists only when the SAME evidence and reason apply. No cross-call references or inferred citations.",
+          "title": "Evidence Pool",
+          "type": "object"
+        }
+      },
+      "title": "UpdateMemoryInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "rationale": {
+      "title": "Rationale",
+      "type": "string"
+    },
+    "calls": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "connections": "#/$defs/Call_connections",
+            "cutout": "#/$defs/Call_cutout",
+            "edit_frame": "#/$defs/Call_edit_frame",
+            "inspect": "#/$defs/Call_inspect",
+            "localize_frames": "#/$defs/Call_localize_frames",
+            "locate_object": "#/$defs/Call_locate_object",
+            "plan_route": "#/$defs/Call_plan_route",
+            "prepare_wan": "#/$defs/Call_prepare_wan",
+            "project_view": "#/$defs/Call_project_view",
+            "read_context": "#/$defs/Call_read_context",
+            "register_frames": "#/$defs/Call_register_frames",
+            "retrieve": "#/$defs/Call_retrieve",
+            "set_character": "#/$defs/Call_set_character",
+            "spatial_hints": "#/$defs/Call_spatial_hints",
+            "update_memory": "#/$defs/Call_update_memory"
+          },
+          "propertyName": "name"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Call_connections"
+          },
+          {
+            "$ref": "#/$defs/Call_cutout"
+          },
+          {
+            "$ref": "#/$defs/Call_edit_frame"
+          },
+          {
+            "$ref": "#/$defs/Call_inspect"
+          },
+          {
+            "$ref": "#/$defs/Call_localize_frames"
+          },
+          {
+            "$ref": "#/$defs/Call_locate_object"
+          },
+          {
+            "$ref": "#/$defs/Call_plan_route"
+          },
+          {
+            "$ref": "#/$defs/Call_prepare_wan"
+          },
+          {
+            "$ref": "#/$defs/Call_project_view"
+          },
+          {
+            "$ref": "#/$defs/Call_read_context"
+          },
+          {
+            "$ref": "#/$defs/Call_register_frames"
+          },
+          {
+            "$ref": "#/$defs/Call_retrieve"
+          },
+          {
+            "$ref": "#/$defs/Call_set_character"
+          },
+          {
+            "$ref": "#/$defs/Call_spatial_hints"
+          },
+          {
+            "$ref": "#/$defs/Call_update_memory"
+          }
+        ]
+      },
+      "title": "Calls",
+      "type": "array"
+    },
+    "done": {
+      "default": false,
+      "title": "Done",
+      "type": "boolean"
+    },
+    "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  "required": [
+    "rationale"
+  ],
+  "title": "ToolDecision",
+  "type": "object"
+}

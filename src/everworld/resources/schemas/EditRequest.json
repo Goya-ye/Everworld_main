@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp"
+        },
+        "region_xyxy": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Xyxy"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "reason"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "target_artifact_id": {
+      "title": "Target Artifact Id",
+      "type": "string"
+    },
+    "purpose": {
+      "enum": [
+        "environment",
+        "anchor",
+        "character",
+        "object_appearance"
+      ],
+      "title": "Purpose",
+      "type": "string"
+    },
+    "instruction": {
+      "title": "Instruction",
+      "type": "string"
+    },
+    "evidence": {
+      "description": "For each relevant region, cite the inspected clear source and reason: static detail to preserve, evidenced/requested change, or unresolved occlusion. Use source-image region_xyxy when helpful. Historical RGB can support a region hidden or drifted in the target; edited support is not independent observation.",
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "supporting_artifact_ids": {
+      "description": "At most4 attached supports besides target. Prioritize clear historical RGB for hidden/drifted static regions plus necessary current-state/projection evidence. For object_appearance, target and supports must be accepted ORIGINAL RGB showing the object, not edited images or projections. A support-only view need not become a Wan reference or camera waypoint.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Supporting Artifact Ids",
+      "type": "array"
+    },
+    "object_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Object Ids",
+      "type": "array"
+    },
+    "spatial_constraints": {
+      "description": "Target-view placement, landmarks, boundaries, scale, support and occlusion. Map each regional evidence source into this camera; preserve static details and apply actual changes separately. State uncertain correspondence rather than inventing geometry.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Spatial Constraints",
+      "type": "array"
+    }
+  },
+  "required": [
+    "target_artifact_id",
+    "purpose",
+    "instruction",
+    "evidence"
+  ],
+  "title": "EditRequest",
+  "type": "object"
+}

@@ -1,0 +1,20 @@
+# Optional override of default.yaml; copy to config.local.yaml.
+# No Codex login is needed. Wan still uses DASHSCOPE_API_KEY.
+openai:
+  api_key_env: OPENAI_API_KEY
+  api_key_file: null  # Optional local key file, resolved against runtime.work_root.
+brain:
+  backend: openai_responses
+  model: gpt-6.1-sol
+  effort: medium
+  service_tier: default
+image_editor:
+  backend: openai_images
+  model: gpt-image-2
+  quality: high
+  size: auto
+verifier:
+  backend: openai_responses
+  model: gpt-6.1-sol
+  effort: medium
+  service_tier: default

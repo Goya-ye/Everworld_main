@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Everworld point cloud</title>
+<style>body{margin:0;background:#111;color:#ddd;font:14px sans-serif}canvas{width:100vw;height:100vh}aside{position:fixed;top:16px;left:16px;padding:12px;background:#222c}</style>
+<aside>Everworld · drag to rotate · wheel to zoom<br><span id="count"></span></aside><canvas id="c"></canvas>
+<script>
+const d=__CLOUD_DATA__,c=document.querySelector('#c'),gl=c.getContext('webgl');document.querySelector('#count').textContent=d.points.length+' static points';
+const vs='attribute vec3 p;attribute vec3 color;uniform mat4 m;varying vec3 rgb;void main(){gl_Position=m*vec4(p,1.);gl_PointSize=2.;rgb=color;}';
+const fs='precision mediump float;varying vec3 rgb;void main(){gl_FragColor=vec4(rgb,1.);}';
+function shader(type,s){let o=gl.createShader(type);gl.shaderSource(o,s);gl.compileShader(o);return o}let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+let center=[0,0,0],scale=1;if(d.points.length){for(let p of d.points)for(let j=0;j<3;j++)center[j]+=p[j]/d.points.length;scale=Math.max(...[0,1,2].map(j=>Math.sqrt(d.points.reduce((s,p)=>s+(p[j]-center[j])**2,0)/d.points.length)))*4||1;}
+function buf(name,values){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.STATIC_DRAW);let l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,0,0)}
+buf('p',d.points.flatMap(p=>p.map((v,j)=>(v-center[j])/scale)));buf('color',d.colors.flatMap(p=>p.map(v=>v/255)));
+let yaw=0,pitch=0,z=1,drag=false,last=[0,0];c.onpointerdown=e=>{drag=true;last=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointerup=()=>drag=false;c.onpointermove=e=>{if(drag){yaw+=(e.clientX-last[0])*.01;pitch+=(e.clientY-last[1])*.01;last=[e.clientX,e.clientY];draw()}};c.onwheel=e=>{e.preventDefault();z*=Math.exp(-e.deltaY*.001);draw()};
+function draw(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio;gl.viewport(0,0,c.width,c.height);gl.enable(gl.DEPTH_TEST);gl.clearColor(.06,.07,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let a=Math.cos(yaw),b=Math.sin(yaw),s=Math.sin(pitch),t=Math.cos(pitch),aspect=c.height/c.width;gl.uniformMatrix4fv(gl.getUniformLocation(prog,'m'),false,new Float32Array([a*z*aspect,b*s*z,-b*t*.1,0,0,-t*z,-s*.1,0,b*z*aspect,-a*s*z,a*t*.1,0,0,0,0,1]));gl.drawArrays(gl.POINTS,0,d.points.length)}onresize=draw;draw();
+</script>

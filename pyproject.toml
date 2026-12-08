@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "everworld"
+version = "0.1.0"
+description = "Evidence-driven long-video generation with automated or human review"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26,<2", "scipy", "Pillow", "pydantic>=2", "PyYAML", "requests", "opencv-python-headless<4.12"]
+[project.scripts]
+everworld = "everworld.cli:main"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.setuptools.package-data]
+everworld = ["viewer.html", "resources/configs/*", "resources/skills/*", "resources/schemas/*"]

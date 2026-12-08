@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="48" viewBox="0 0 184 48" role="img" aria-labelledby="title">
+  <title id="title">Project Page - coming soon</title>
+  <rect x=".5" y=".5" width="183" height="47" rx="10" fill="#ffffff" stroke="#c2d4c7"/>
+  <g transform="translate(13 10)" fill="none" stroke="#173f36" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11"/><ellipse cx="14" cy="14" rx="5" ry="11"/><path d="M3 14h22M5 8h18M5 20h18"/></g>
+  <text x="51" y="30.5" fill="#173f36" font-size="19" font-family="Georgia, 'Times New Roman', 'DejaVu Serif', serif">Project Page</text>
+</svg>

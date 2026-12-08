@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "ReferenceCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "current",
+            "start",
+            "destination",
+            "transition",
+            "intermediate"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "transition_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recorded route transition ID, including observed but untraversed connections. For an unobserved entrance on an explore route, null is allowed only with empty frame_ids, selected_artifact_ids and covered_by; explain the lack of observations in reason.",
+          "title": "Transition Id"
+        },
+        "frame_ids": {
+          "description": "One observed candidate frame per decision, including omitted views. Empty only if this role has no eligible observed candidate.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "title": "Frame Ids",
+          "type": "array"
+        },
+        "selected_artifact_ids": {
+          "description": "Final RGB references selected for this role; empty means omitted.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Selected Artifact Ids",
+          "type": "array"
+        },
+        "covered_by": {
+          "description": "Selected reference hashes that compensate for omitted views, if any.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Covered By",
+          "type": "array"
+        },
+        "omission_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "continuation_covered",
+                "rgb_covered",
+                "out_of_view",
+                "budget"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required for omitted unified core frames: sufficient continuation RGB; sufficient selected scene RGB; unique view outside the complete camera/action scope including reasonable following/turn/occlusion-release margin and unnecessary for spatial/connection understanding; or full Wan budget with explicit tradeoff. Projection/character alone cannot replace scene appearance.",
+          "title": "Omission Kind"
+        },
+        "reason": {
+          "description": "Concrete selection/omission reason, including information gained or lost. For out_of_view, explain irrelevance even under reasonable framing variation; exact projection exclusion alone is insufficient. Do not just say budget.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "reason"
+      ],
+      "title": "ReferenceCoverage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "speaking_characters": {
+      "description": "Characters who actually speak in this segment when audio is enabled. Use exact configured voice names where available; empty for no dialogue. Reserve their voice reference slots before selecting visual references.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Speaking Characters",
+      "type": "array"
+    },
+    "scene_mode": {
+      "enum": [
+        "same_scene",
+        "cross_scene"
+      ],
+      "title": "Scene Mode",
+      "type": "string"
+    },
+    "coverage": {
+      "items": {
+        "$ref": "#/$defs/ReferenceCoverage"
+      },
+      "minItems": 1,
+      "title": "Coverage",
+      "type": "array"
+    },
+    "unused_slots_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Required when cross-scene selection leaves reference slots unused.",
+      "title": "Unused Slots Reason"
+    }
+  },
+  "required": [
+    "scene_mode",
+    "coverage"
+  ],
+  "title": "ReferenceSelection",
+  "type": "object"
+}

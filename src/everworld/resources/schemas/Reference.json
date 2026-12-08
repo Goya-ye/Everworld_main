@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp"
+        },
+        "region_xyxy": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Xyxy"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "reason"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "artifact_id": {
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "voice_character": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "For a voice reference, the exact character name from the available voice catalog; otherwise null.",
+      "title": "Voice Character"
+    },
+    "kind": {
+      "enum": [
+        "character",
+        "continuation",
+        "projection",
+        "destination",
+        "transition",
+        "environment",
+        "cutout",
+        "object_appearance",
+        "voice"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "media_type": {
+      "enum": [
+        "reference_image",
+        "reference_video",
+        "reference_audio"
+      ],
+      "title": "Media Type",
+      "type": "string"
+    },
+    "duration": {
+      "default": 0,
+      "title": "Duration",
+      "type": "number"
+    },
+    "priority": {
+      "default": 0,
+      "title": "Priority",
+      "type": "number"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "kind",
+    "media_type",
+    "reason"
+  ],
+  "title": "Reference",
+  "type": "object"
+}
