@@ -71,14 +71,14 @@ source .venv/bin/activate
 cp src/everworld/resources/configs/default.yaml config.local.yaml
 ```
 
-Alternatively, use the official OpenAI API; the example configuration defaults to GPT-6.1 Sol for reasoning and GPT Image 2 for editing. This mode does not require Codex CLI or a Codex login; run the same bootstrap script, then:
+Alternatively, use the official OpenAI API with GPT-6.1 Sol for reasoning and GPT Image 2 for editing. Run the bootstrap script, then configure API access:
 
 ```bash
 cp src/everworld/resources/configs/openai.yaml config.local.yaml
 export OPENAI_API_KEY='your-openai-api-key'
 ```
 
-The API configuration uses [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) for the planner, brain and independent verifier, and [Images Edit](https://developers.openai.com/api/reference/resources/images/methods/edit) for reference images. API usage is billed separately from a Codex subscription. The run and review commands below are the same for either configuration.
+Both configurations support the run and review commands below. OpenAI API usage is billed separately from a Codex subscription.
 
 If SAM3 requires Hugging Face access, obtain access to its model repository and run `hf auth login` before retrying the download.
 
@@ -120,7 +120,7 @@ See [demos](demos) for examples.
 everworld --config config.local.yaml run --input /path/to/my_story --mode normal
 ```
 
-EverWorld plans, generates and reviews each segment, then continues the story. The independent verifier checks core actions, persistent object states and clear continuity or physics errors. Failed review can trigger up to two revisions. If that budget is exhausted, the failed verdict stays visible and the workflow continues with the generated result.
+EverWorld plans, generates and reviews each segment, then continues the story. The independent verifier checks core actions, persistent object states and clear continuity or physics errors, with up to two revisions per segment. Review results are saved with each segment.
 
 ## Review each step
 
@@ -160,9 +160,7 @@ Results are saved under `run/my_story/`:
 - `cuts/cut_XXXX/stitched.mp4` — full-quality cumulative video, from the second segment onward.
 - `cuts/cut_XXXX/references/` — selected reference materials.
 
-Segment durations describe new story content. Later original segments include a continuation prefix (normally 1 second). Assembly selects the most similar frame around that prefix (normally 0.8–1.2 seconds) using SSIM, then directly joins from the following frame with synchronized audio trimming. Retained frames are unchanged, with no optical-flow blending. The selected trim can slightly change the final duration.
-
-Review `generated.mp4` for each segment and `stitched.mp4` for the cumulative video. Keep the case's assets and internal records to resume safely.
+Watch `generated.mp4` for an individual segment or the latest `stitched.mp4` for the complete video. Keep the case directory to resume your work.
 
 Use `--case NAME` on `run` to name a case. To store outputs elsewhere, add the same `--workdir /path/to/work` before the command on every invocation; this also sets the base for relative model paths.
 
@@ -171,7 +169,7 @@ everworld --config config.local.yaml status my_story
 everworld --config config.local.yaml continue my_story
 ```
 
-After resolving an API or account error, use `continue` or rerun the original command. Existing task IDs are reused, and debug approval gates remain in place.
+Use `continue` to resume an interrupted run after resolving any API or account errors.
 
 ## Citation
 
