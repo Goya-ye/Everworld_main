@@ -90,7 +90,7 @@ export DASHSCOPE_API_BASE='https://YOUR-WORKSPACE.cn-beijing.maas.aliyuncs.com/a
 everworld --config config.local.yaml doctor
 ```
 
-Customize reasoning, verification and image-editing models in `config.local.yaml` using the `brain.model`, `verifier.model` and `image_editor.model` settings, with models compatible with the selected backend. The planner uses the brain model. Wan generation settings and SAM3/VGGT-Omega checkpoint paths are also configurable.
+Customize the reasoning, verification and image-editing models, along with video settings, in `config.local.yaml`.
 
 The default video settings are 480P with audio disabled:
 
@@ -100,11 +100,11 @@ wan:
   audio: false
 ```
 
-Set `wan.audio: true` for sound generation and audio-preserving continuation. Optional `voices.yaml` beside the screenplay can define a `voices` list with `character` and `source` entries for named speakers, using short speech samples in MP4, MOV, WAV or MP3 format. Characters without samples use Wan-generated voices.
+Set `wan.audio: true` to generate videos with sound. For custom character voices, add speech samples and a `voices.yaml` file beside the screenplay; see the [voice example](demos/nanfei/voices.yaml). Otherwise, Wan generates the voices.
 
 ## Prepare a story
 
-Put one UTF-8 screenplay `.txt` and one character image in a directory. A single image can show multiple characters or front/back views. Write the whole story in your preferred language; the planner divides it into segments.
+Put one screenplay `.txt` and one character image in a directory. A single image can show multiple characters or front/back views. Write the whole story in your preferred language; the planner divides it into segments.
 
 Optionally, include a desired total duration or timings for individual segments in your screenplay to guide pacing. If omitted, the planner chooses durations based on the story.
 
@@ -152,7 +152,7 @@ everworld --config config.local.yaml review my_story --accept
 everworld --config config.local.yaml review my_story --feedback "The doorway changes shape at 6 seconds. Keep its original shape."
 ```
 
-Acceptance updates the observed world and presents the next plan. A revision returns to video review.
+After acceptance, the next plan is ready for review. After a revision, review the new video.
 
 ## Find results and resume
 
@@ -164,7 +164,7 @@ Results are saved under `run/my_story/`:
 
 Watch `generated.mp4` for an individual segment or the latest `stitched.mp4` for the complete video. Keep the case directory to resume your work.
 
-Use `--case NAME` on `run` to name a case. To store outputs elsewhere, add the same `--workdir /path/to/work` before the command on every invocation; this also sets the base for relative model paths.
+Use `--case NAME` on `run` to name a case. To choose another working directory, add `--workdir /path/to/work` before the command and use it consistently for that case.
 
 ```bash
 everworld --config config.local.yaml status my_story
