@@ -68,13 +68,13 @@ Use Linux, Python 3.12+, an NVIDIA GPU, Git, ffmpeg/ffprobe and uv. By default, 
 codex login
 bash scripts/bootstrap.sh
 source .venv/bin/activate
-cp configs/default.yaml config.local.yaml
+cp src/everworld/resources/configs/default.yaml config.local.yaml
 ```
 
 Alternatively, use the official OpenAI API; the example configuration defaults to GPT-6.1 Sol for reasoning and GPT Image 2 for editing. This mode does not require Codex CLI or a Codex login; run the same bootstrap script, then:
 
 ```bash
-cp configs/openai.yaml config.local.yaml
+cp src/everworld/resources/configs/openai.yaml config.local.yaml
 export OPENAI_API_KEY='your-openai-api-key'
 ```
 
@@ -162,7 +162,7 @@ Results are saved under `run/my_story/`:
 
 Segment durations describe new story content. Later original segments include a continuation prefix (normally 1 second). Assembly selects the most similar frame around that prefix (normally 0.8–1.2 seconds) using SSIM, then directly joins from the following frame with synchronized audio trimming. Retained frames are unchanged, with no optical-flow blending. The selected trim can slightly change the final duration.
 
-Individual compressed previews are in `previews/my_story/`. Cumulative videos use the originals, not these previews. Keep the case's assets and internal records to resume safely.
+Review `generated.mp4` for each segment and `stitched.mp4` for the cumulative video. Keep the case's assets and internal records to resume safely.
 
 Use `--case NAME` on `run` to name a case. To store outputs elsewhere, add the same `--workdir /path/to/work` before the command on every invocation; this also sets the base for relative model paths.
 

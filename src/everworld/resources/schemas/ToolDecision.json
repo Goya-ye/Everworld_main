@@ -1619,7 +1619,7 @@
           "type": "string"
         },
         "anchor_frame_ids": {
-          "description": "Ordered mandatory historical CAMERA views, starting at the actual current tail. Fresh joint routes resolve each selected frame to its current joint-reconstruction extrinsics, preserving historical records and lens intrinsics; legacy routes use saved poses. Do not invent a replacement angle for a selected view. Core evidence/environment RGB is not automatically a waypoint; explain every additional anchor and retain necessary connections or explicit retrace.",
+          "description": "Ordered mandatory historical CAMERA views, starting at the actual current tail. Fresh joint routes resolve each selected frame to its current joint-reconstruction extrinsics, preserving historical records and lens intrinsics; routes without joint reconstruction use accepted saved poses. Do not invent a replacement angle for a selected view. Core evidence/environment RGB is not automatically a waypoint; explain every additional anchor and retain necessary connections or explicit retrace.",
           "items": {
             "type": "string"
           },
@@ -1650,7 +1650,7 @@
             }
           ],
           "default": null,
-          "description": "Applicable historical camera at the actual route endpoint, after inspecting target evidence. If it exists, MUST select it as the final anchor AND final visited pose, not merely projection evidence. A previously visible target location requires a historical endpoint unless evidence shows relocation, blocked access, changed layout or a different location. Closer, centered or differently oriented framing is not a reason to reject it. Null only when no applicable historical endpoint exists (including genuine exploration); explain in endpoint_reason. Legacy saved routes may omit this decision.",
+          "description": "Applicable historical camera at the actual route endpoint, after inspecting target evidence. If it exists, MUST select it as the final anchor AND final visited pose, not merely projection evidence. A previously visible target location requires a historical endpoint unless evidence shows relocation, blocked access, changed layout or a different location. Closer, centered or differently oriented framing is not a reason to reject it. Null only when no applicable historical endpoint exists (including genuine exploration); explain in endpoint_reason.",
           "title": "Endpoint Frame Id"
         },
         "endpoint_reason": {
@@ -1700,7 +1700,7 @@
           "title": "Target Scene Description"
         },
         "timeline": {
-          "description": "Full output timeline from0 to requested duration; visit every pose in waypoint_order (natural index order if empty), including stationary stages. Required for new preparations; empty only for legacy records.",
+          "description": "Full new-content timeline from0 to requested duration; visit every pose in waypoint_order (natural index order if empty), including stationary stages. A complete timeline is required before route rendering.",
           "items": {
             "$ref": "#/$defs/RouteTiming"
           },
@@ -1810,7 +1810,7 @@
           "type": "integer"
         },
         "time": {
-          "description": "Seconds on the full output-video timeline, including continuation.",
+          "description": "Seconds on the full NEW-content timeline, excluding the continuation prefix.",
           "minimum": 0,
           "title": "Time",
           "type": "number"

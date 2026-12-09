@@ -8,7 +8,7 @@ uv pip install --python .venv/bin/python 'torch==2.8.0' 'torchvision==0.23.0' 'n
 mkdir -p vendor models artifacts
 if [ ! -d vendor/sam3/.git ]; then git clone https://github.com/facebookresearch/sam3.git vendor/sam3; fi
 if [ ! -d vendor/vggt-omega/.git ]; then git clone https://github.com/facebookresearch/vggt-omega.git vendor/vggt-omega; fi
-if [ -f configs/model_revisions.json ]; then
+if [ -f src/everworld/resources/configs/model_revisions.json ]; then
   .venv/bin/python scripts/pin_revisions.py
 fi
 uv pip install --python .venv/bin/python --no-deps -e vendor/sam3 -e vendor/vggt-omega -e .

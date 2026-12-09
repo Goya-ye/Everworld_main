@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from .types import Evidence,RoutePlan,EditRequest,Reference,FrameRecord,DynamicState,Scene,Transition
-from .geometry import graph_route,latest_local_frames,route_trajectory,timed_route_trajectory,validate_route_timeline,project_video,render,projection_settings,projection_intrinsics
+from .geometry import graph_route,latest_local_frames,timed_route_trajectory,validate_route_timeline,project_video,render,projection_settings,projection_intrinsics
 from .geometry import validate_route_connections,validate_route_endpoint,validate_route_structure
 from .wan import WanClient,validate_references,select_references,resolve_reference_tokens,continuation_timing
 from . import video_backend
@@ -172,13 +172,14 @@ class DomainTools:
         validate_route_structure(self.world,plan)
         validate_route_connections(self.world,plan)
         budget=14.0
-        if self.requested_duration is not None:
-            validate_route_timeline(plan,self.requested_duration)
-            continuation=video_backend.settings(self.cfg)['continuation_seconds'] if self.world.accepted_cut_ids else 0
-            budget=min(budget,video_backend.settings(self.cfg)['max_input_video_seconds']-continuation,
-                       video_backend.settings(self.cfg)['max_total_video_seconds']-self.requested_duration-2*continuation)
-            if budget<1:raise ValueError('No video budget for a full-route projection after reserving the continuation prefix')
-        validate_route_endpoint(self.world,plan,required=self.phase=='prepare' and self.requested_duration is not None)
+        if self.requested_duration is None:
+            raise ValueError('Route planning requires the requested segment duration and a full timeline')
+        validate_route_timeline(plan,self.requested_duration)
+        continuation=video_backend.settings(self.cfg)['continuation_seconds'] if self.world.accepted_cut_ids else 0
+        budget=min(budget,video_backend.settings(self.cfg)['max_input_video_seconds']-continuation,
+                   video_backend.settings(self.cfg)['max_total_video_seconds']-self.requested_duration-2*continuation)
+        if budget<1:raise ValueError('No video budget for a full-route projection after reserving the continuation prefix')
+        validate_route_endpoint(self.world,plan,required=self.phase=='prepare')
         # Reconstruct first: speed checks and trajectory sampling must use the
         # cameras belonging to the very cloud we are about to render.
         route_world=self.world
@@ -188,15 +189,8 @@ class DomainTools:
             frame_ids=list(self.route_geometry['frames'])
             route_world=route_camera_world(self.world,self.route_geometry,plan.anchor_frame_ids)
         else:frame_ids=latest_local_frames(self.world,plan.scene_ids,plan.transition_ids)
-        timing=None
-        if self.requested_duration is not None:
-            poses,Ks,times,anchor_indices,timing=timed_route_trajectory(
-                route_world,plan,self.cfg['geometry'],self.requested_duration,budget)
-        else:
-            # Compatibility for old offline fixtures with no output timeline.
-            poses,Ks,times,anchor_indices=route_trajectory(route_world,plan,self.cfg['geometry'])
-            if max(1,len(poses)/self.cfg['geometry']['render_fps'])>budget:
-                raise ValueError('Legacy route exceeds projection budget; provide a full output timeline')
+        poses,Ks,times,anchor_indices,timing=timed_route_trajectory(
+            route_world,plan,self.cfg['geometry'],self.requested_duration,budget)
         points,colors=self._projection_cloud(frame_ids)
         # Entirely unseen space still renders an empty/partial projection along the planned path.
         first=self.world.frames[plan.anchor_frame_ids[0]]
@@ -205,21 +199,17 @@ class DomainTools:
         with Image.open(self.store.asset(first.artifact_id)) as im:source_image_size=im.size
         g=projection_settings(self.cfg,source_image_size)
         out=self.directory/'projection.mp4'
-        # Reference videos must be at least 1 second. Hold final pose if route is shorter.
         fps=self.cfg['geometry']['render_fps']
-        if len(poses)<fps:
-            n=fps-len(poses);poses=np.concatenate([poses,np.repeat(poses[-1:,:,:],n,axis=0)]);Ks=np.concatenate([Ks,np.repeat(Ks[-1:,:,:],n,axis=0)])
-            times=np.arange(len(poses))/fps
         from .rendering import PointRenderer
         with PointRenderer(points,colors,self.cfg['geometry'].get('render_backend','auto'),self.cfg['geometry'].get('render_cuda_min_points',20000)) as renderer:
             coverage=project_video(points,colors,poses,Ks,out,g,shape,renderer=renderer,source_image_size=source_image_size)
             sha=self.store.put(out,'projection',[self.world.frames[f].artifact_id for f in frame_ids],{'plan':plan.model_dump(),'source_frame_ids':frame_ids,'timing':timing,'geometry_key':self.route_geometry['key'] if self.route_geometry else None})
             np.savez_compressed(self.directory/'trajectory.npz',c2w=poses,K=Ks,anchor_indices=anchor_indices,
                                 output_times=times,projection_times=np.arange(len(poses))/fps)
-            if timing is not None and joint:
+            if joint:
                 timing.update(anchor_pose_source='joint_frame_extrinsics_v1',anchor_frame_ids=plan.anchor_frame_ids,
                               trajectory_sha256=digest(self.directory/'trajectory.npz'))
-            if timing is not None:atomic_json(self.directory/'projection_timing.json',dict(timing,artifact_id=sha,geometry_key=self.route_geometry['key'] if self.route_geometry else None))
+            atomic_json(self.directory/'projection_timing.json',dict(timing,artifact_id=sha,geometry_key=self.route_geometry['key'] if self.route_geometry else None))
             self.route=plan
             atomic_json(self.directory/'route.json',plan.model_dump())
             previews=[]
@@ -345,7 +335,7 @@ class DomainTools:
         from .voices import validate_voice_references
         validate_voice_references(self.store,refs,video_backend.settings(self.cfg)['audio'],
                                   selection_audit['selection']['speaking_characters'])
-        if video_backend.provider(self.cfg)=='wan' and not prompt.startswith('Generate single shot.'):raise ValueError('Prompt must begin Generate single shot.')
+        if not prompt.startswith('Generate single shot.'):raise ValueError('Prompt must begin Generate single shot.')
         for r in refs:self.store.evidence(r.evidence)
         character=next(r for r in refs if r.kind=='character')
         permitted={self.world.character_artifact_id,self.edits.get(self.world.character_artifact_id)}
@@ -362,7 +352,7 @@ class DomainTools:
                 prompt+=projection_timing_prompt(ref,timing,duration or video_backend.settings(self.cfg)['duration'],timing_contract['overlap_seconds'])
         review=validate_route_review(self.cfg,self.directory,refs,route_review,world=self.world,provenance=provenance)
         prompt,reference_mapping=video_backend.resolve_tokens(prompt,refs,self.cfg)
-        client=WanClient(self.cfg) if video_backend.provider(self.cfg)=='wan' else video_backend.client(self.cfg)
+        client=WanClient(self.cfg)
         payload=client.prepare(prompt,refs,self.store,duration)
         atomic_json(self.directory/'continuation_timing.json',timing_contract)
         if review:atomic_json(self.directory/'route_review.json',review)

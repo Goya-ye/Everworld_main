@@ -4,7 +4,6 @@ import heapq
 import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
-from .types import RoutePlan
 from .media import encode_frames
 
 def unproject(depth,K,c2w):
@@ -52,24 +51,6 @@ def robust_similarity(source,target,min_points=30,max_relative_rmse=.08,seed=42)
 def transform_pose(c2w,scale,R,t):
     p=np.array(c2w,copy=True);p[:3,:3]=R@p[:3,:3];p[:3,3]=scale*R@p[:3,3]+t
     return p
-
-def interpolate_poses(poses,Ks,fps=24,speed=.5,angular_speed=25):
-    if not poses:raise ValueError('Route has no localized anchors')
-    frames=[np.array(poses[0])]; intrinsics=[np.array(Ks[0])];times=[0.0];anchor_indices=[0]
-    for p0,p1,k0,k1 in zip(poses[:-1],poses[1:],Ks[:-1],Ks[1:]):
-        p0=np.asarray(p0);p1=np.asarray(p1)
-        rotations=Rotation.from_matrix(np.stack([p0[:3,:3],p1[:3,:3]]))
-        angle=np.rad2deg((rotations[0].inv()*rotations[1]).magnitude())
-        distance=np.linalg.norm(p1[:3,3]-p0[:3,3])
-        # smoothstep peak derivative is 1.5; duration respects peak translation/angular speed.
-        duration=max(1/fps,1.5*distance/speed,1.5*angle/angular_speed)
-        steps=max(1,int(np.ceil(duration*fps)));slerp=Slerp([0,1],rotations)
-        for j in range(1,steps+1):
-            u=j/steps;a=u*u*(3-2*u);p=np.eye(4)
-            p[:3,:3]=slerp(a).as_matrix();p[:3,3]=(1-a)*p0[:3,3]+a*p1[:3,3]
-            frames.append(p);intrinsics.append((1-a)*np.asarray(k0)+a*np.asarray(k1));times.append(times[-1]+1/fps)
-        anchor_indices.append(len(frames)-1)
-    return np.array(frames),np.array(intrinsics),np.array(times),anchor_indices
 
 def observed_transition_frames(world,edge):
     """An observed connection need not have been traversed already."""
@@ -166,13 +147,6 @@ def route_waypoints(world,plan):
         if pose.provenance!='planned':raise ValueError('Unknown-space pose must be marked planned')
         poses.append(np.array(pose.c2w));Ks.append(np.array(pose.intrinsics))
     return poses,Ks
-
-def route_trajectory(world,plan,cfg):
-    poses,Ks=route_waypoints(world,plan)
-    order=route_waypoint_order(plan,len(poses))
-    if order!=list(range(len(poses))):
-        raise ValueError('Interleaved planned waypoints require a full output timeline')
-    return interpolate_poses(poses,Ks,cfg['render_fps'],cfg['max_translation_speed'],cfg['max_rotation_deg_per_second'])
 
 def route_waypoint_order(plan,count):
     order=plan.waypoint_order or list(range(count))

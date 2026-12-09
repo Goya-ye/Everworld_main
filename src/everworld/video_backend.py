@@ -16,32 +16,18 @@ def settings(cfg):
     return cfg['wan']
 
 
-def attempt_provider(directory):
-    directory = Path(directory)
-    for filename in ('video_backend.json', 'prepared.json'):
-        if (directory/filename).exists():
-            return read_json(directory/filename).get('provider', 'wan')
-    return 'wan'
-
-
 def pin_attempt(cfg, directory, *, new=False):
     provider(cfg)
-    directory = Path(directory)
-    if attempt_provider(directory) != 'wan':
-        raise ValueError('Cannot resume an attempt from another video backend')
-    marker = directory/'video_backend.json'
-    if marker.exists():
-        saved=read_json(marker)
-        if saved.get('audio', False)!=settings(cfg)['audio']:
-            raise ValueError('Audio setting differs from the saved attempt; resume with its original wan.audio value')
-    if new and not marker.exists():
+    marker = Path(directory)/'video_backend.json'
+    if not marker.exists():
+        if not new:
+            raise ValueError('Missing saved attempt settings: '+str(marker))
         atomic_json(marker, {'provider': 'wan', 'audio': settings(cfg)['audio']})
-
-
-def client(cfg):
-    from .wan import WanClient
-    provider(cfg)
-    return WanClient(cfg)
+    saved = read_json(marker)
+    if saved.get('provider') != 'wan':
+        raise ValueError('Cannot resume an attempt from another video backend')
+    if type(saved.get('audio')) is not bool or saved['audio'] != settings(cfg)['audio']:
+        raise ValueError('Audio setting differs from the saved attempt; resume with its original wan.audio value')
 
 
 def validate_references(refs, cfg, duration, **kwargs):

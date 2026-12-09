@@ -1,28 +1,13 @@
 """Original-source assembly: frame-accurate seams and lossless video/audio encoding."""
 import cv2
-import numpy as np
 from pathlib import Path
 import json
-import subprocess
 import tempfile
 import hashlib,shutil,time,os
 import fcntl
 from fractions import Fraction
-from itertools import islice
 from .media import run
 from .store import atomic_json,read_json,digest
-
-def flow_pair(a,b):
-    ga=cv2.cvtColor(a,cv2.COLOR_RGB2GRAY);gb=cv2.cvtColor(b,cv2.COLOR_RGB2GRAY)
-    f=cv2.calcOpticalFlowFarneback(ga,gb,None,.5,4,21,4,7,1.5,0)
-    back=cv2.calcOpticalFlowFarneback(gb,ga,None,.5,4,21,4,7,1.5,0)
-    y,x=np.indices(ga.shape,dtype=np.float32);mx=x+f[:,:,0];my=y+f[:,:,1]
-    warped_back=cv2.remap(back,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
-    residual=np.linalg.norm(f+warped_back,axis=2)
-    inside=(mx>=0)&(mx<ga.shape[1]-1)&(my>=0)&(my<ga.shape[0]-1)
-    warped_b=cv2.remap(b,mx,my,cv2.INTER_LINEAR)
-    photo=np.abs(warped_b.astype(float)-a.astype(float)).mean(2)
-    return f,back,residual,inside,photo
 
 def iter_rgb(path):
     cap=cv2.VideoCapture(str(path))
@@ -32,8 +17,6 @@ def iter_rgb(path):
             if not ok:break
             yield cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)
     finally:cap.release()
-
-def load_rgb(path,fps=None):return list(iter_rgb(path))
 
 def _info(path):
     streams=json.loads(run(['ffprobe','-v','error','-show_streams','-of','json',path]))['streams']
@@ -48,65 +31,25 @@ def _info(path):
             'audio':next((s for s in streams if s['codec_type']=='audio'),None)}
 
 
-def _last_frame(path):
-    last=None
-    for last in iter_rgb(path):pass
-    if last is None:raise ValueError('Previous video contains no frames')
-    return last
-
-
-def _match(previous,current,cfg,fps,*,subject_mask=None,subject_frame_index=None):
-    from .seam import match_overlap
-    return match_overlap(previous,current,cfg,fps,cfg['overlap_seconds'],
-                         subject_mask=subject_mask,subject_frame_index=subject_frame_index)
-
-
 def _read_report(path,current,previous,fps):
     if not path.is_file():raise ValueError('Missing saved seam decision: '+str(path))
     report=read_json(path)
-    if abs(report['fps']-float(fps))>1e-6:raise ValueError('Saved seam FPS differs from original')
+    if report.get('version')!=3 or report.get('algorithm')!='ssim_direct_join_v1':
+        raise ValueError('Unsupported saved seam format; expected an SSIM direct-join report')
+    import math
+    saved_fps=report.get('fps')
+    if not isinstance(saved_fps,(int,float)) or not math.isfinite(saved_fps) or abs(saved_fps-float(fps))>1e-6:
+        raise ValueError('Saved seam FPS differs from original')
     for key,source in [('current_sha256',current),('previous_original_sha256',previous)]:
-        if key in report and report[key]!=digest(source):raise ValueError('Saved seam source changed: '+str(source))
-    if not isinstance(report['match_frame'],int) or report['match_frame']<0:
-        raise ValueError('Invalid saved seam frame')
-    if report.get('version')==2:
-        if (report.get('trim_frame')!=report['match_frame']+1 or
-            report.get('trim_frame')!=round(report['overlap_seconds']*float(fps)) or
-            not isinstance(report.get('blend_frames'),int) or not 2<=report['blend_frames']<=report['trim_frame']):
-            raise ValueError('Invalid saved overlap timing')
-    if report.get('version')==3:
-        import math
-        bounds=report.get('candidate_frame_bounds',[])
-        interval=report.get('search_seconds',[])
-        if (report.get('algorithm')!='ssim_direct_join_v1' or
-            report.get('trim_frame')!=report['match_frame']+1 or report.get('blend_frames')!=0 or
-            len(bounds)!=2 or not all(type(v) is int for v in bounds) or
-            not 0<=bounds[0]<=report['match_frame']<=bounds[1] or
-            len(interval)!=2 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in interval) or
-            not interval[0]-1e-8<=report['match_frame']/float(fps)<=interval[1]+1e-8 or
-            any(key not in report for key in ('current_sha256','previous_original_sha256'))):
-            raise ValueError('Invalid saved SSIM seam decision')
-    elif report.get('version',1) not in (1,2):
-        raise ValueError('Unsupported saved seam version')
+        if report.get(key)!=digest(source):raise ValueError('Saved seam source changed: '+str(source))
+    frame=report.get('match_frame');bounds=report.get('candidate_frame_bounds',[])
+    interval=report.get('search_seconds',[])
+    if (type(frame) is not int or frame<0 or report.get('trim_frame')!=frame+1 or report.get('blend_frames')!=0 or
+        len(bounds)!=2 or not all(type(v) is int for v in bounds) or not 0<=bounds[0]<=frame<=bounds[1] or
+        len(interval)!=2 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in interval) or
+        not interval[0]-1e-8<=frame/float(fps)<=interval[1]+1e-8):
+        raise ValueError('Invalid saved SSIM seam decision')
     return report
-
-
-def _patch(previous,current,start,count,cfg,path,info):
-    """Keep the existing four-frame flow correction; only these pixels are altered."""
-    last=_last_frame(previous)
-    frames=list(islice(iter_rgb(current),start,start+count));result=[]
-    for k,frame in enumerate(frames):
-        back,_,fb,inside,_=flow_pair(frame,last);h,w=frame.shape[:2]
-        y,x=np.indices((h,w),dtype=np.float32);amount=(count-k)/(count+1)
-        warped=cv2.remap(frame,x-amount*back[:,:,0],y-amount*back[:,:,1],cv2.INTER_LINEAR,
-                         borderMode=cv2.BORDER_REPLICATE)
-        reliable=inside&(fb<cfg['maximum_fb_error'])
-        result.append(np.where(reliable[:,:,None],warped,frame))
-    args=['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24',
-          '-s',f'{info["width"]}x{info["height"]}','-r',str(info['fps']),'-i','-',
-          '-an','-c:v','libx264','-qp','0','-preset','fast','-threads','2','-pix_fmt','yuv420p',str(path)]
-    proc=subprocess.run(args,input=b''.join(f.tobytes() for f in result),capture_output=True)
-    if proc.returncode:raise RuntimeError(proc.stderr.decode()[-2000:])
 
 
 def _cached_segment(root,signature,filename,build):
@@ -131,38 +74,13 @@ def _cached_segment(root,signature,filename,build):
     return media,key,False
 
 
-def _video_segment(source,previous,start,blend,cfg,path,info):
+def _video_segment(source,start,path,info):
     count=info['frames']-start
-    args=['ffmpeg','-y','-v','error','-filter_complex_threads','1','-threads','2','-i',str(source)]
-    with tempfile.TemporaryDirectory(prefix='.patch-',dir=path.parent) as work:
-        tail=cfg.get('_tail_seam')
-        tail_count=tail['report']['blend_frames'] if tail else 0
-        if tail_count and count<blend+tail_count:
-            raise ValueError('Adjacent seam windows would overlap within a short clip')
-        pieces=[];filters='';inputs=1
-        if blend:
-            patch=Path(work)/'patch.mp4';_patch(previous,source,start,blend,cfg,patch,info)
-            args+=['-threads','2','-i',str(patch)]
-            filters+=f'[{inputs}:v]setpts=PTS-STARTPTS[p];';pieces.append('[p]');inputs+=1
-        if count>blend+tail_count:
-            filters+=f'[0:v]trim=start_frame={start+blend}:end_frame={info["frames"]-tail_count},setpts=PTS-STARTPTS[b];'
-            pieces.append('[b]')
-        if tail:
-            from .legacy_seam import overlap_frames
-            patch=Path(work)/'overlap.mp4'
-            frames=overlap_frames(source,Path(tail['next_source']),tail['report'],cfg)
-            encode=['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24',
-                    '-s',f'{info["width"]}x{info["height"]}','-r',str(info['fps']),'-i','-',
-                    '-an','-c:v','libx264','-qp','0','-preset','fast','-threads','2','-pix_fmt','yuv420p',str(patch)]
-            proc=subprocess.run(encode,input=b''.join(f.tobytes() for f in frames),capture_output=True)
-            if proc.returncode:raise RuntimeError(proc.stderr.decode()[-2000:])
-            args+=['-threads','2','-i',str(patch)]
-            filters+=f'[{inputs}:v]setpts=PTS-STARTPTS[t];';pieces.append('[t]')
-        filters+=''.join(pieces)+(f'concat=n={len(pieces)}:v=1:a=0[v]' if len(pieces)>1 else 'null[v]')
-        args+=['-filter_complex',filters,'-map','[v]','-an','-c:v','libx264','-qp','0','-preset','fast',
-               '-threads','4','-bf','0','-pix_fmt','yuv420p','-fps_mode','passthrough',
-               '-video_track_timescale',str(info['fps'].numerator),str(path)]
-        run(args)
+    run(['ffmpeg','-y','-v','error','-filter_complex_threads','1','-threads','2','-i',str(source),
+         '-filter_complex',f'[0:v]trim=start_frame={start}:end_frame={info["frames"]},setpts=PTS-STARTPTS[v]',
+         '-map','[v]','-an','-c:v','libx264','-qp','0','-preset','fast',
+         '-threads','4','-bf','0','-pix_fmt','yuv420p','-fps_mode','passthrough',
+         '-video_track_timescale',str(info['fps'].numerator),str(path)])
     actual=_info(path)
     if actual['frames']!=count or any(actual[k]!=info[k] for k in ('fps','width','height','pix_fmt')):
         raise ValueError('Cached segment changed pixels format, frame count or timing')
@@ -239,28 +157,24 @@ def _stitch(previous,current,output,cfg,*,reuse_report=False,cache_directory=Non
         if i<len(sources)-1 or reuse_report:
             report=_read_report(report_path,source,sources[i-1],fps)
         else:
+            from .seam import match_overlap
             contract_path=source.parent/'continuation_timing.json'
-            if contract_path.exists():
-                from .seam import match_overlap
-                contract=read_json(contract_path)
-                if contract['version']!=2 or contract['overlap_seconds']<=0:
-                    raise ValueError('Invalid continuation timing contract')
-                if abs(infos[i]['frames']/float(fps)-contract['output_seconds'])>1/float(fps):
-                    raise ValueError('Generated duration differs from the saved continuation timing contract')
-                report=match_overlap(sources[i-1],source,cfg,float(fps),contract['overlap_seconds'],
-                                     subject_mask=subject_mask,subject_frame_index=subject_frame_index)
-            else:report=_match(sources[i-1],source,cfg,float(fps),
-                               subject_mask=subject_mask,subject_frame_index=subject_frame_index)
+            if not contract_path.is_file():
+                raise ValueError('Missing continuation timing contract: '+str(contract_path))
+            contract=read_json(contract_path)
+            if contract['version']!=2 or contract['overlap_seconds']<=0:
+                raise ValueError('Invalid continuation timing contract')
+            if abs(infos[i]['frames']/float(fps)-contract['output_seconds'])>1/float(fps):
+                raise ValueError('Generated duration differs from the saved continuation timing contract')
+            report=match_overlap(sources[i-1],source,cfg,float(fps),contract['overlap_seconds'],
+                                 subject_mask=subject_mask,subject_frame_index=subject_frame_index)
             atomic_json(output.parent/'stitch_report.json',report)
-        if report.get('version')==2 and (report['valid_fraction']<cfg['minimum_valid_fraction'] or
-                                        report['photometric_error']>cfg['maximum_photometric_error']):
-            raise ValueError('No reliable optical-flow overlap in saved report; inspect stitch_report.json')
         starts.append(report['match_frame']+1);reports.append(report)
     if any(start>=info['frames'] for start,info in zip(starts,infos)):
         raise ValueError('Continuation contains no new frames')
     output.parent.mkdir(parents=True,exist_ok=True)
     manifest={'schema_version':2,'assembly':'original_sources_lossless','video_codec':'h264',
-              'video_encoding':'libx264 qp=0 yuv420p; SSIM joins preserve all retained pixels; historical reports retain their original corrections',
+              'video_encoding':'libx264 qp=0 yuv420p; SSIM joins preserve all retained pixels',
               'audio_encoding':'alac, 24-bit PCM' if audio else None,'fps':str(fps),'sources':[]}
     cache=Path(cache_directory) if cache_directory is not None else history[0].parent/'.stitch_segments'
     cache=cache.resolve();cache.mkdir(parents=True,exist_ok=True)
@@ -268,26 +182,15 @@ def _stitch(previous,current,output,cfg,*,reuse_report=False,cache_directory=Non
     before_segments=time.perf_counter()
     for i,(source,info,start) in enumerate(zip(sources,infos,starts)):
         tick=time.perf_counter();count=info['frames']-start
-        blend=min(4,count) if i and reports[i-1].get('version',1)<2 else 0
-        segment_cfg=dict(cfg)
-        tail=reports[i] if i<len(reports) and reports[i].get('version')==2 else None
-        if tail:segment_cfg['_tail_seam']={'next_source':str(sources[i+1]),'report':tail}
-        signature={'version':1,'kind':'video','source_sha256':hashes[i],
-                   'previous_sha256':hashes[i-1] if blend else None,'start_frame':start,'frames':count,
-                   'seam_frames':blend,'maximum_fb_error':cfg['maximum_fb_error'] if blend else None,
-                   'opencv_version':cv2.__version__ if blend else None,
+        signature={'version':2,'kind':'video','source_sha256':hashes[i],
+                   'start_frame':start,'frames':count,
                    'format':{k:str(info[k]) for k in ('fps','width','height','pix_fmt')},
                    'encoding':'libx264 qp0 fast bf0 yuv420p; timebase=1/fps.numerator'}
-        if tail:
-            signature['tail_seam']={'next_sha256':hashes[i+1],'report':tail,
-                                   'maximum_fb_error':cfg['maximum_fb_error'],
-                                   'maximum_photometric_error':cfg['maximum_photometric_error']}
         video,key,hit=_cached_segment(cache,signature,'video.mp4',
-            lambda path:_video_segment(source,sources[i-1] if i else None,start,blend,segment_cfg,path,info))
+            lambda path:_video_segment(source,start,path,info))
         active.add(key);videos.append(video)
         row={'path':str(source.resolve()),'sha256':hashes[i],'start_frame':start,'source_frames':info['frames'],
-             'output_frames':count,'seam_corrected_frames':blend,'video_cache_key':key}
-        if tail:row['tail_fused_frames']=tail['blend_frames']
+             'output_frames':count,'video_cache_key':key}
         timing={'source':str(source),'video_cache_hit':hit,'video_seconds':time.perf_counter()-tick}
         if audio:
             rate=int(audio['sample_rate']);channels=audio['channels']

@@ -19,14 +19,12 @@ from .review import make_overview,publish_review,publish_preparation
 from .sampling import sample_video
 from .scheduling import execute_calls
 from .cleanup import cleanup_completed_attempt
-from .preview import publish_compressed_preview
 
 STAGES=['retrieve','route','edit','prepare_wan','generate','stitch','analyze']
 
 class Harness:
     def __init__(self,cfg,case):
         self.cfg=cfg;self.store=Store(resolve(cfg,cfg['runtime']['run_root'])/safe_id(case))
-        self.store.migrate_cut_layout()
     def initialize(self,character,script=None,character_override=None):
         from .planner import discover_inputs,attach_script
         image,screenplay=discover_inputs(character,character_override,script)
@@ -44,19 +42,12 @@ class Harness:
         make_overview(attempt)
         state.update(stage='review',status='awaiting_review',workflow_version=2)
         atomic_json(cut/'state.json',state);publish_review(self.store,state)
-        publish_compressed_preview(self.cfg,self.store,state)
         cleanup_completed_attempt(self.cfg,self.store,attempt)
-        return state
-    def _load_state(self,cut):
-        state=read_json(cut/'state.json');attempt=cut/f'attempt_{state["attempt"]:03d}'
-        # Old runs analyzed before approval. Bring them to the new review gate.
-        if state['stage']=='analyze' and state['status']!='accepted' and not (attempt/'video_approval.json').exists():
-            return self._await_review(cut,state)
         return state
     def organize(self):
         states=[]
         for path in self.store.cut_states():
-            state=self._load_state(path.parent);publish_review(self.store,state);states.append(state)
+            state=read_json(path);publish_review(self.store,state);states.append(state)
         return states
     def _approval(self,attempt,state):
         path=attempt/'video_approval.json'
@@ -237,10 +228,9 @@ class Harness:
         state['stage']='generate';atomic_json(cut/'state.json',state)
         publish_review(self.store,state)
     def resume(self,cut_id):
-        cut=self.store.cut(cut_id);state=self._load_state(cut);attempt=cut/f'attempt_{state["attempt"]:03d}'
+        cut=self.store.cut(cut_id);state=read_json(cut/'state.json');attempt=cut/f'attempt_{state["attempt"]:03d}'
         if state['status'] in ('accepted','awaiting_review'):
             publish_review(self.store,state)
-            publish_compressed_preview(self.cfg,self.store,state)
             return state
         if state['status']=='rejected':raise ValueError('Cut was rejected; use revise')
         video_backend.pin_attempt(self.cfg,attempt)
@@ -386,7 +376,7 @@ class Harness:
         world.current_frame_id=rows[-1]['id'];export_world(self.cfg,world,attempt/'world',self.store.root/'_internal/world_clouds')
         return world
     def verify(self,cut_id,accepted,message,*,source="human",visual_passed=None):
-        cut=self.store.cut(cut_id);state=self._load_state(cut);attempt=cut/f'attempt_{state["attempt"]:03d}'
+        cut=self.store.cut(cut_id);state=read_json(cut/'state.json');attempt=cut/f'attempt_{state["attempt"]:03d}'
         if accepted and (state['status']!='awaiting_review' or state['stage']!='review'):raise ValueError('Only a video awaiting review can be accepted')
         if state['status']=='accepted':raise ValueError('Cut is already accepted')
         feedback=Feedback(accepted=accepted,message=message);atomic_json(attempt/'feedback.json',feedback.model_dump())

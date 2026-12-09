@@ -97,34 +97,6 @@ class Store:
     def cut_states(self):
         return sorted((self.root/'_internal'/'cuts').glob('*/state.json'))
 
-    def migrate_cut_layout(self):
-        """Move legacy workspaces without losing attempts or changing asset hashes."""
-        moved={}
-        with self.lock():
-            legacy=[p for p in (self.root/'cuts').iterdir() if p.is_dir() and (p/'state.json').exists()]
-            for old in legacy:
-                new=self.root/'_internal'/'cuts'/safe_id(old.name)
-                if new.exists():raise ValueError('Both legacy and internal cut exist: '+old.name)
-            for old in legacy:
-                new=self.root/'_internal'/'cuts'/old.name;new.parent.mkdir(parents=True,exist_ok=True)
-                old.rename(new);old.mkdir();moved[str(old)]=str(new)
-            if moved:
-                def rewrite(value):
-                    if isinstance(value,dict):return {k:rewrite(v) for k,v in value.items()}
-                    if isinstance(value,list):return [rewrite(v) for v in value]
-                    if isinstance(value,str):
-                        for old,new in moved.items():
-                            if value==old or value.startswith(old+'/'):return new+value[len(old):]
-                    return value
-                paths=list((self.root/'_internal'/'cuts').rglob('*.json'))
-                paths+=list((self.root/'world_versions').glob('*.json'))
-                if (self.root/'world.json').exists():paths.append(self.root/'world.json')
-                for path in paths:
-                    value=read_json(path);updated=rewrite(value)
-                    if updated!=value:atomic_json(path,updated)
-                self.event('layout_migration',{'paths':moved})
-        return moved
-
     def commit(self, cut_id, candidate):
         with self.lock():
             previous=self.world()
