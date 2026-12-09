@@ -32,7 +32,7 @@
 
 ## Overview
 
-EverWorld turns a screenplay and a character image into a sequence of continuous video segments. A screenplay planner breaks the story into complete actions. A visual brain plans motion, retrieves historical views, edits state references and prepares Wan requests. SAM3 and VGGT-Omega retain observed scene geometry and object states across segments.
+EverWorld turns a screenplay and a character image into a sequence of continuous video segments. A screenplay planner breaks the story into complete actions. A visual brain plans motion, retrieves historical views, edits state references and prepares video-generation requests. The default pipeline uses Wan for video generation, SAM3 for dynamic-object segmentation and VGGT-Omega for scene reconstruction, maintaining spatial and object-state memories across segments.
 
 ## Method
 
@@ -71,7 +71,7 @@ source .venv/bin/activate
 cp configs/default.yaml config.local.yaml
 ```
 
-Alternatively, use the official OpenAI API with GPT-6.1 Sol for reasoning and GPT Image 2 for editing. This mode does not require Codex CLI or a Codex login; run the same bootstrap script, then:
+Alternatively, use the official OpenAI API; the example configuration defaults to GPT-6.1 Sol for reasoning and GPT Image 2 for editing. This mode does not require Codex CLI or a Codex login; run the same bootstrap script, then:
 
 ```bash
 cp configs/openai.yaml config.local.yaml
@@ -90,7 +90,9 @@ export DASHSCOPE_API_BASE='https://YOUR-WORKSPACE.cn-beijing.maas.aliyuncs.com/a
 everworld --config config.local.yaml doctor
 ```
 
-The defaults use Wan 480P and silent video. The main options in `config.local.yaml` are:
+Customize reasoning, verification and image-editing models in `config.local.yaml` using the `brain.model`, `verifier.model` and `image_editor.model` settings, with models compatible with the selected backend. The planner uses the brain model. Wan generation settings and SAM3/VGGT-Omega checkpoint paths are also configurable.
+
+The default video settings are 480P with audio disabled:
 
 ```yaml
 wan:
