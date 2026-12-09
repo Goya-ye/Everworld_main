@@ -106,6 +106,8 @@ Set `wan.audio: true` for sound generation and audio-preserving continuation. Op
 
 Put one UTF-8 screenplay `.txt` and one character image in a directory. A single image can show multiple characters or front/back views. Write the whole story in your preferred language; the planner divides it into segments.
 
+Include a desired total duration or timings for individual segments in your screenplay to help the planner schedule actions and pace the story.
+
 ```text
 my_story/
   screenplay.txt
