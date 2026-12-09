@@ -36,7 +36,9 @@ def rewrite_prompt(harness, old, new, prepared, feedback, repair):
         raw = raw.split('\n',1)[1].rsplit('```',1)[0]
     result = PromptRevision.model_validate_json(raw)
     result.prompt,_ = resolve_reference_tokens(result.prompt, refs)
-    result.prompt = continuation_prompt(result.prompt, refs)
+    timing_path=old/'continuation_timing.json'
+    timing=read_json(timing_path) if timing_path.exists() else None
+    result.prompt = continuation_prompt(result.prompt, refs,timing['new_content_seconds'] if timing else None)
     from .voices import audio_prompt
     result.prompt = audio_prompt(result.prompt, refs, prepared['parameters'].get('audio', False))
     if NO_SUBTITLES_INSTRUCTION not in result.prompt:

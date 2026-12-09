@@ -281,8 +281,13 @@ class Harness:
                     prev=self.store.cut(accepted_id);ps=read_json(prev/'state.json')
                     if ps['status']!='accepted':raise ValueError('Assembly history must be accepted')
                     previous.append(prev/f'attempt_{ps["attempt"]:03d}'/'generated.mp4')
+                # Accepted ingestion already provides dynamic masks; do not run SAM for stitching.
+                tails=[f for f in world.frames.values() if f.cut_id==world.accepted_cut_ids[-1]]
+                tail_frame=max(tails,key=lambda f:f.index) if tails else None
+                mask=self.store.asset(tail_frame.mask_artifact_id) if tail_frame and tail_frame.mask_artifact_id else None
                 stitch(previous,attempt/'generated.mp4',attempt/'stitched.mp4',self.cfg['stitch'],
-                       cache_directory=self.store.root/'_internal/stitch_segments')
+                       cache_directory=self.store.root/'_internal/stitch_segments',subject_mask=mask,
+                       subject_frame_index=tail_frame.index if tail_frame else None)
             return self._await_review(cut,state)
         if state['stage']=='review':return self._await_review(cut,state)
         if state['stage']=='analyze':
@@ -462,7 +467,7 @@ class Harness:
             prepared['input']['prompt']=rewrite_prompt(self,old,new,prepared,feedback,repair)
             atomic_json(new/'prepared.json',prepared)
             for name in ['references.json','reference_selection.json','reference_provenance.json',
-                         'route.json','projection.mp4','continuation.mp4','reference_preview.json']:
+                         'route.json','projection.mp4','continuation.mp4','reference_preview.json','continuation_timing.json']:
                 if (old/name).exists():shutil.copyfile(old/name,new/name)
             state['stage']='generate'
         else:
@@ -472,7 +477,7 @@ class Harness:
         if stage in ('stitch','analyze','generate') and (old/'prepared_world.json').exists():
             shutil.copyfile(old/'prepared_world.json',new/'prepared_world.json')
         if stage in ('stitch','analyze'):
-            for name in ['prepared.json','references.json','route.json','projection.mp4']:
+            for name in ['prepared.json','references.json','route.json','projection.mp4','continuation_timing.json']:
                 if (old/name).exists():shutil.copyfile(old/name,new/name)
         state['status']='running'
         atomic_json(new/'revision_state.json',state)

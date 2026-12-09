@@ -16,7 +16,22 @@ class WanError(RuntimeError): pass
 NO_SUBTITLES_INSTRUCTION='No subtitles or overlaid text.'
 AUDIO_FADE_INSTRUCTION='Fade audio smoothly in and out at the clip boundaries; keep the picture continuous.'
 
-def continuation_prompt(prompt,references):
+def continuation_timing(duration, references):
+    """Planner duration is NEW content; the provider also returns the prefix."""
+    sources=[r for r in references if r.kind=='continuation']
+    if len(sources)>1:raise ValueError('Exactly one reference_video must be the continuation source')
+    overlap=sources[0].duration if sources else 0
+    if sources and sources[0].media_type!='reference_video':
+        raise ValueError('Exactly one reference_video must be the continuation source')
+    if not isinstance(duration,int) or isinstance(duration,bool) or duration<2:
+        raise ValueError('New-content duration must be integer >=2')
+    if not 0<=overlap<=15 or abs(overlap-round(overlap))>1e-3:
+        raise ValueError('Continuation duration must be a whole number of seconds')
+    return {'version':2,'new_content_seconds':duration,'overlap_seconds':round(overlap),
+            'output_seconds':duration+round(overlap)}
+
+
+def continuation_prompt(prompt,references,duration=None):
     """Explicit extension intent for fresh preparations, using final media order.
 
     Reference-video transport alone does not designate extension. Keep this
@@ -26,9 +41,17 @@ def continuation_prompt(prompt,references):
     if not sources:return prompt
     if len(sources)!=1 or sources[0].media_type!='reference_video':
         raise ValueError('Exactly one reference_video must be the continuation source')
-    instruction=(f'Extend [[{sources[0].artifact_id}]] forward, continuing after its final frame. '
+    instruction=(f'Extend [[{sources[0].artifact_id}]] forward in time, continuing after its final frame. '
                  'Preserve the opening camera position, orientation and framing, subject state and spatial relationships. '
                  'Continue the existing camera and subject motion smoothly into the subsequent actions.')
+    if duration is not None:
+        timing=continuation_timing(duration,references);overlap=timing['overlap_seconds']
+        instruction+=(f' Return {timing["output_seconds"]} seconds TOTAL: retain the supplied {overlap}s video '
+                      f'as output seconds 0-{overlap}, then add {duration}s of NEW content over output seconds '
+                      f'{overlap}-{timing["output_seconds"]}. Preserve the reference prefix including its existing sound '
+                      'when audio is enabled. All action timings below are relative to the NEW content unless explicitly '
+                      'labelled output seconds. Begin new actions and new dialogue only after this prefix; '
+                      'do not replay or move them into the reference interval.')
     instruction,_=resolve_reference_tokens(instruction,references)
     if instruction in prompt:return prompt
     prefix='Generate single shot.'
@@ -81,12 +104,14 @@ class WanClient:
         raise WanError('All upload routes failed: '+', '.join(failures))
 
     def prepare(self,prompt,references,store,duration=None):
-        prompt=continuation_prompt(prompt,references)
+        duration=duration or self.c['duration']
+        timing=continuation_timing(duration,references)
+        prompt=continuation_prompt(prompt,references,duration)
         if NO_SUBTITLES_INSTRUCTION not in prompt:prompt=prompt.rstrip()+'\n'+NO_SUBTITLES_INSTRUCTION
         from .voices import audio_prompt, validate_voice_references, audio_info
         validate_voice_references(store,references,self.c['audio'])
         prompt=audio_prompt(prompt,references,self.c['audio'])
-        duration=duration or self.c['duration']
+        duration=timing['output_seconds']
         if not isinstance(duration,int) or duration<2: raise ValueError('Duration must be integer >=2')
         if len(prompt)>20000: raise ValueError('Prompt too long; must not silently truncate')
         validate_references(references,self.c,duration)

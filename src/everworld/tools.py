@@ -7,7 +7,7 @@ from PIL import Image
 from .types import Evidence,RoutePlan,EditRequest,Reference,FrameRecord,DynamicState,Scene,Transition
 from .geometry import graph_route,latest_local_frames,route_trajectory,timed_route_trajectory,validate_route_timeline,project_video,render,projection_settings,projection_intrinsics
 from .geometry import validate_route_connections,validate_route_endpoint,validate_route_structure
-from .wan import WanClient,validate_references,select_references,resolve_reference_tokens
+from .wan import WanClient,validate_references,select_references,resolve_reference_tokens,continuation_timing
 from . import video_backend
 from .brain import ImageEditor
 from .store import atomic_json,read_json,digest
@@ -18,11 +18,11 @@ from .local_cloud import LocalCloudCache
 from .route_geometry import enabled as joint_enabled, joint_geometry, local_frame, route_camera_world, validate_route_review
 from .reference_policy import crosses_scenes,validate_selection
 
-def projection_timing_prompt(reference,timing,duration):
+def projection_timing_prompt(reference,timing,duration,offset=0):
     if abs(timing['output_duration']-duration)>1e-6 or abs(timing['projection_duration']-reference.duration)>1e-3:
         raise ValueError('Projection timing does not match the requested output/reference duration; replan the full timeline')
     return (f"\nRoute timing: the {reference.duration:g}s of [[{reference.artifact_id}]] covers the entire route and holds "
-            f"over output seconds 0-{duration:g}. Expand movement and holds by "
+            f"over output seconds {offset:g}-{offset+duration:g}. Expand movement and holds by "
             f"{timing['output_seconds_per_projection_second']:.6g} times the reference duration.")
 
 
@@ -176,7 +176,8 @@ class DomainTools:
             validate_route_timeline(plan,self.requested_duration)
             continuation=video_backend.settings(self.cfg)['continuation_seconds'] if self.world.accepted_cut_ids else 0
             budget=min(budget,video_backend.settings(self.cfg)['max_input_video_seconds']-continuation,
-                       video_backend.settings(self.cfg)['max_total_video_seconds']-self.requested_duration-continuation)
+                       video_backend.settings(self.cfg)['max_total_video_seconds']-self.requested_duration-2*continuation)
+            if budget<1:raise ValueError('No video budget for a full-route projection after reserving the continuation prefix')
         validate_route_endpoint(self.world,plan,required=self.phase=='prepare' and self.requested_duration is not None)
         # Reconstruct first: speed checks and trajectory sampling must use the
         # cameras belonging to the very cloud we are about to render.
@@ -337,7 +338,8 @@ class DomainTools:
         if len(refs)>video_backend.settings(self.cfg)['reference_budget']:
             raise ValueError('Select final references within budget and record omitted candidates in selection')
         refs=select_references(refs,video_backend.settings(self.cfg)['reference_budget'],continuation,cross)
-        video_backend.validate_references(refs,self.cfg,duration or video_backend.settings(self.cfg)['duration'],continuation=continuation,cross_scene=cross)
+        timing_contract=continuation_timing(duration or video_backend.settings(self.cfg)['duration'],refs)
+        video_backend.validate_references(refs,self.cfg,timing_contract['output_seconds'],continuation=continuation,cross_scene=cross)
         provenance=validate_rgb_references(self.store,self.world,refs)
         selection_audit=validate_selection(self.store,self.world,refs,self.route,selection,video_backend.settings(self.cfg)['reference_budget'],provenance)
         from .voices import validate_voice_references
@@ -357,16 +359,17 @@ class DomainTools:
                 recorded=read_json(local)
                 if recorded.get('artifact_id')==ref.artifact_id:timing=recorded
             if timing:
-                prompt+=projection_timing_prompt(ref,timing,duration or video_backend.settings(self.cfg)['duration'])
+                prompt+=projection_timing_prompt(ref,timing,duration or video_backend.settings(self.cfg)['duration'],timing_contract['overlap_seconds'])
         review=validate_route_review(self.cfg,self.directory,refs,route_review,world=self.world,provenance=provenance)
         prompt,reference_mapping=video_backend.resolve_tokens(prompt,refs,self.cfg)
         client=WanClient(self.cfg) if video_backend.provider(self.cfg)=='wan' else video_backend.client(self.cfg)
         payload=client.prepare(prompt,refs,self.store,duration)
+        atomic_json(self.directory/'continuation_timing.json',timing_contract)
         if review:atomic_json(self.directory/'route_review.json',review)
         atomic_json(self.directory/'reference_provenance.json',provenance)
         atomic_json(self.directory/'reference_selection.json',selection_audit)
         atomic_json(self.directory/'prepared.json',payload);atomic_json(self.directory/'references.json',[r.model_dump() for r in refs]);self.prepared=payload
-        return {'prepared':True,'reference_mapping':reference_mapping,'reference_order':[{'kind':r.kind,'artifact_id':r.artifact_id,'media_type':r.media_type} for r in refs]}
+        return {'prepared':True,'timing':timing_contract,'reference_mapping':reference_mapping,'reference_order':[{'kind':r.kind,'artifact_id':r.artifact_id,'media_type':r.media_type} for r in refs]}
     def register_frames(self,registrations):
         registrations=ARGUMENTS['register_frames'].model_validate({'registrations':registrations}).model_dump()['registrations']
         # Check the whole batch before assigning fields. A later invalid source

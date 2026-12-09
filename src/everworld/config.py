@@ -100,6 +100,13 @@ def validate_runtime(cfg):
     if not isinstance(key_env,str) or not key_env.strip():raise ValueError('openai.api_key_env must name an environment variable')
     if type(cfg['wan']['audio']) is not bool:
         raise ValueError('wan.audio must be true or false')
+    overlap=cfg['wan']['continuation_seconds']
+    if isinstance(overlap,bool) or not isinstance(overlap,(int,float)) or not 1<=overlap<=15 or overlap!=int(overlap):
+        raise ValueError('wan.continuation_seconds must be a whole number from 1 to 15')
+    for key,low,high in [('search_seconds',0,.2),('subject_weight',0,1)]:
+        value=cfg['stitch'][key]
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not low<=value<=high:
+            raise ValueError(f'stitch.{key} must be between {low} and {high}')
     cache_mib=cfg['sam3'].get('image_feature_cache_mib',4096)
     if type(cache_mib) is not int or cache_mib<0:
         raise ValueError('sam3.image_feature_cache_mib must be a nonnegative integer')

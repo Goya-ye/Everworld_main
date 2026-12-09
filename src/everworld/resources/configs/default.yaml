@@ -65,6 +65,10 @@ geometry:
   point_radius: 1
 stitch:
   overlap_seconds: 1
+  # Search around the actual continuation duration (normally 0.8-1.2 seconds).
+  search_seconds: 0.2
+  subject_weight: 0.65
+  # Replay-only settings for historical optical-flow seam reports.
   maximum_fb_error: 2.0
   minimum_valid_fraction: 0.25
   maximum_photometric_error: 35

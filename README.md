@@ -158,6 +158,8 @@ Results are saved under `run/my_story/`:
 - `cuts/cut_XXXX/stitched.mp4` — full-quality cumulative video, from the second segment onward.
 - `cuts/cut_XXXX/references/` — selected reference materials.
 
+Segment durations describe new story content. Later original segments include a continuation prefix (normally 1 second). Assembly selects the most similar frame around that prefix (normally 0.8–1.2 seconds) using SSIM, then directly joins from the following frame with synchronized audio trimming. Retained frames are unchanged, with no optical-flow blending. The selected trim can slightly change the final duration.
+
 Individual compressed previews are in `previews/my_story/`. Cumulative videos use the originals, not these previews. Keep the case's assets and internal records to resume safely.
 
 Use `--case NAME` on `run` to name a case. To store outputs elsewhere, add the same `--workdir /path/to/work` before the command on every invocation; this also sets the base for relative model paths.
