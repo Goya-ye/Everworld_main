@@ -78,7 +78,7 @@ cp src/everworld/resources/configs/openai.yaml config.local.yaml
 export OPENAI_API_KEY='your-openai-api-key'
 ```
 
-Both configurations support the run and review commands below. OpenAI API usage is billed separately from a Codex subscription.
+Both configurations support the run and review commands below.
 
 If SAM3 requires Hugging Face access, obtain access to its model repository and run `hf auth login` before retrying the download.
 
@@ -106,7 +106,7 @@ Set `wan.audio: true` for sound generation and audio-preserving continuation. Op
 
 Put one UTF-8 screenplay `.txt` and one character image in a directory. A single image can show multiple characters or front/back views. Write the whole story in your preferred language; the planner divides it into segments.
 
-Include a desired total duration or timings for individual segments in your screenplay to help the planner schedule actions and pace the story.
+Optionally, include a desired total duration or timings for individual segments in your screenplay to guide pacing. If omitted, the planner chooses durations based on the story.
 
 ```text
 my_story/
