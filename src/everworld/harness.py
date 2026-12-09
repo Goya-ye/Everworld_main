@@ -243,6 +243,8 @@ class Harness:
             # requests remain the responsibility of Wan's task-id resume guard.
             prefix=video_backend.provider(self.cfg)
             if not (attempt/(prefix+'_job.json')).exists() and not (attempt/(prefix+'_request.json')).exists():
+                from .revision import recover_route_review
+                recover_route_review(self,attempt)
                 base=World.model_validate(read_json(attempt/'base_world.json'))
                 refs=[Reference.model_validate(r) for r in read_json(attempt/'references.json')]
                 from .route_geometry import validate_route_review
@@ -456,19 +458,16 @@ class Harness:
             from .revision import rewrite_prompt
             prepared['input']['prompt']=rewrite_prompt(self,old,new,prepared,feedback,repair)
             atomic_json(new/'prepared.json',prepared)
-            for name in ['references.json','reference_selection.json','reference_provenance.json',
-                         'route.json','projection.mp4','continuation.mp4','reference_preview.json','continuation_timing.json']:
-                if (old/name).exists():shutil.copyfile(old/name,new/name)
             state['stage']='generate'
         else:
             # Preserve prior evidence as read-only context; brain re-prepares only the necessary dependencies.
             atomic_json(new/'repair_context.json',{'previous_attempt':str(old),'restart_stage':stage,'repair':repair})
             state['stage']='prepare'
-        if stage in ('stitch','analyze','generate') and (old/'prepared_world.json').exists():
-            shutil.copyfile(old/'prepared_world.json',new/'prepared_world.json')
+        if stage in ('stitch','analyze','generate'):
+            from .revision import copy_preparation
+            copy_preparation(old,new)
         if stage in ('stitch','analyze'):
-            for name in ['prepared.json','references.json','route.json','projection.mp4','continuation_timing.json']:
-                if (old/name).exists():shutil.copyfile(old/name,new/name)
+            if (old/'prepared.json').exists():shutil.copyfile(old/'prepared.json',new/'prepared.json')
         state['status']='running'
         atomic_json(new/'revision_state.json',state)
         new.rename(target)

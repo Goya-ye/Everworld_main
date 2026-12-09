@@ -1,11 +1,82 @@
 """Coherent prompt repair without changing references or generation parameters."""
 import json
+import os
+import shutil
+from pathlib import Path
 from pydantic import Field
 from .brain import Codex, reasoning_session
-from .store import atomic_json, read_json
+from .store import atomic_json, read_json, digest
 from .types import Record, Reference
 from .video_backend import instructions
 from .wan import continuation_prompt, resolve_reference_tokens, NO_SUBTITLES_INSTRUCTION
+
+
+ROUTE_REVIEW_FILES = (
+    'route_geometry_current.json', 'route_review.json',
+    'projection_timing.json', 'trajectory.npz',
+)
+PREPARATION_FILES = (
+    'references.json', 'reference_selection.json', 'reference_provenance.json',
+    'route.json', 'projection.mp4', 'continuation.mp4', 'reference_preview.json',
+    'continuation_timing.json', 'prepared_world.json', *ROUTE_REVIEW_FILES,
+)
+
+
+def copy_preparation(old, new):
+    """Keep the complete reviewed preparation when a revision reuses its inputs."""
+    for name in PREPARATION_FILES:
+        if (old/name).is_file():
+            shutil.copyfile(old/name, new/name)
+
+
+def recover_route_review(harness, directory):
+    """Restore omitted review files for an unsubmitted, unchanged prompt revision."""
+    directory = Path(directory)
+    source_path = directory/'revision_source.json'
+    if not source_path.exists() or any((directory/f'wan_{kind}.json').exists()
+                                      for kind in ('request', 'job', 'response')):
+        return
+    source = read_json(source_path)
+    old_number = source['attempt']
+    if (type(old_number) is not int or old_number < 0
+            or directory.name != f'attempt_{old_number+1:03d}'):
+        raise ValueError('Revision recovery identity mismatch')
+    old = directory.parent/f'attempt_{old_number:03d}'
+    missing = [name for name in ROUTE_REVIEW_FILES
+               if (old/name).is_file() and not (directory/name).exists()]
+    if not missing or read_json(old/'repair.json')['restart_stage'] != 'generate':
+        return
+    for name in ('base_world.json', 'feedback.json', 'repair.json'):
+        if digest(old/name) != source[name]:
+            raise ValueError('Revision recovery inputs changed: '+name)
+    # A missing audit must never authorize copying evidence for a different route.
+    for name in ('base_world.json', *PREPARATION_FILES):
+        if name in missing:
+            continue
+        before, after = old/name, directory/name
+        if before.exists() != after.exists() or (before.exists() and digest(before) != digest(after)):
+            raise ValueError('Revision preparation changed; reprepare before generation: '+name)
+    original, revised = read_json(old/'prepared.json'), read_json(directory/'prepared.json')
+    original['input'].pop('prompt', None)
+    revised['input'].pop('prompt', None)
+    if original != revised:
+        raise ValueError('Revision generation inputs changed; reprepare before generation')
+    from .types import World
+    from .provenance import validate_rgb_references
+    from .route_geometry import validate_route_review
+    world = World.model_validate(read_json(directory/'base_world.json'))
+    refs = [Reference.model_validate(r) for r in read_json(directory/'references.json')]
+    provenance = validate_rgb_references(harness.store, world, refs)
+    validate_route_review(harness.cfg, old, refs, world=world, provenance=provenance)
+    for name in missing:
+        temporary = directory/(name+'.recovery.tmp')
+        shutil.copyfile(old/name, temporary)
+        os.replace(temporary, directory/name)
+    validate_route_review(harness.cfg, directory, refs, world=world, provenance=provenance)
+    harness.store.event('revision_evidence_recovered', {
+        'cut_id': directory.parent.name, 'attempt': old_number+1,
+        'source_attempt': old_number, 'files': {name: digest(directory/name) for name in missing},
+    })
 
 
 class PromptRevision(Record):
