@@ -5,6 +5,7 @@ brain:
   service_tier: priority  # Codex Fast; same model/effort, higher allowance usage.
   timeout_seconds: 240
   max_tool_rounds: 12
+  max_total_tool_rounds: 20  # Includes corrections and progress-based two-round extensions.
   max_recovery_rounds: 6  # Bounded additional reasoning after correctable failures.
 planner:
   target_duration: 15

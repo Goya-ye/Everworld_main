@@ -75,6 +75,12 @@ def worker_config(cfg):
 
 
 def validate_runtime(cfg):
+    for key in ('max_tool_rounds','max_total_tool_rounds'):
+        value=cfg['brain'].get(key,20)
+        if type(value) is not int or value < 1:
+            raise ValueError(f'brain.{key} must be a positive integer')
+    if cfg['brain'].get('max_total_tool_rounds',20)<cfg['brain']['max_tool_rounds']:
+        raise ValueError('brain.max_total_tool_rounds must cover max_tool_rounds')
     for role, allowed, default in (
         ('brain', ('codex_app_server','openai_responses'), 'codex_app_server'),
         ('verifier', ('codex_app_server','openai_responses'), 'codex_app_server'),

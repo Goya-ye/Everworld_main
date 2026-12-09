@@ -12,7 +12,10 @@ from .provenance import observed_source
 
 def _invoke(tools,call):
     try:return tools.call(call.name,call.arguments,call.evidence)
-    except (ValueError,KeyError) as exc:return {'error':str(exc)}
+    except (ValueError,KeyError) as exc:
+        result={'error':str(exc)}
+        if hasattr(exc,'repair'):result['repair']=exc.repair
+        return result
 
 
 def _footprint(tools,call):

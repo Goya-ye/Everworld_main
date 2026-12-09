@@ -33,8 +33,8 @@ PHASE_TOOLS={
 
 CATALOG={
  'read_context':{'description':'Request a full context snapshot, or query the complete saved instance-mask index by track/object ID and/or original frame index. Paginated, no evidence discarded.','arguments':{}},
- 'retrieve':{'description':'Search all registered frames, scene/transition descriptions and object evidence. Returns contact sheet for visual selection.','arguments':{'query':'string','scene_id':'optional string','limit':'integer <=24'}},
- 'inspect':{'description':'Inspect full-resolution evidence images.','arguments':{'artifact_ids':'list of SHA256'}},
+ 'retrieve':{'description':'Search all registered frames, scene/transition descriptions and object evidence. Returns visual contact sheets plus existing camera, depth availability and direct-motion lower bounds; original RGB is also shown when edited views exist.','arguments':{'query':'string','scene_id':'optional string','limit':'integer <=24'}},
+ 'inspect':{'description':'Inspect full-resolution evidence images together with existing registered-frame spatial evidence; no separate localization is needed for an already localized frame.','arguments':{'artifact_ids':'list of SHA256'}},
  'localize_frames':{'description':'Localize an already registered reconstruction sample against nearby RGB-D if necessary; does not extract additional full-video frames.','arguments':{'frame_ids':'list of frame IDs'}},
  'connections':{'description':'Find observed scene connection path.','arguments':{'from_scene':'id','to_scene':'id'}},
  'plan_route':{'description':'Choose mandatory camera anchors separately from core evidence: projection_sources need not all be visited. Jointly reconstruct cores plus temporal neighbors, then render the complete chosen route. Returns source poses/coverage for target and route review; reuse the same cores when simplifying unnecessary camera detours without another reconstruction.','arguments':RoutePlan.model_json_schema()},
@@ -111,6 +111,9 @@ class DomainTools:
         self.store.event('tool',{'name':name,'arguments':args,'evidence':[e.model_dump() for e in evidence],'result':result})
         if self.progress_callback is not None:self.progress_callback(self,name,args,result)
         return result
+    def _frame_evidence(self,frame_ids):
+        from .frame_evidence import frame_evidence
+        return frame_evidence(self.world,frame_ids,self.route_geometry,self.cfg['geometry'])
     def retrieve(self,query='',scene_id=None,limit=16):
         from .media import contact_sheet
         from .retrieval import FrameIndex
@@ -129,10 +132,18 @@ class DomainTools:
             p=self.directory/f'retrieval_{len(list(self.directory.glob("retrieval*"))):03d}.jpg'
             contact_sheet([{'path':str(self.store.asset(f.edited_artifact_id or f.artifact_id)),'id':f.id} for f in frames],p)
             self.visuals.append(p)
-        return {'frames':[f.model_dump() for f in frames]}
+            originals=[f for f in frames if f.edited_artifact_id and f.edited_artifact_id!=f.artifact_id]
+            if originals:
+                original_sheet=p.with_name(p.stem+'_original.jpg')
+                contact_sheet([{'path':str(self.store.asset(f.artifact_id)),'id':f.id+' ORIGINAL'} for f in originals],original_sheet)
+                self.visuals.append(original_sheet)
+        return {'frames':[f.model_dump() for f in frames],
+                'spatial_evidence':self._frame_evidence([f.id for f in frames])}
     def inspect(self,artifact_ids):
         if len(artifact_ids)>12:raise ValueError('Inspect at most 12 images per call')
-        self.visuals.extend(self.store.asset(i) for i in artifact_ids);return {'viewed':artifact_ids}
+        self.visuals.extend(self.store.asset(i) for i in artifact_ids)
+        ids=[f.id for f in self.world.frames.values() if f.artifact_id in artifact_ids or f.edited_artifact_id in artifact_ids]
+        return {'viewed':artifact_ids,'spatial_evidence':self._frame_evidence(ids)}
     def read_context(self,section='full',manifest_artifact_id=None,object_id=None,frame_index=None,offset=0,limit=100):
         if section=='full':return {'full_context_requested':True}
         if not manifest_artifact_id:raise ValueError('Provide instance_mask_manifest artifact ID from context')
@@ -156,7 +167,8 @@ class DomainTools:
             candidates.sort(key=lambda other:abs(other.index-f.index))
             out=self.directory/'localization'/fid
             reconstruct_frames(self.cfg,self.store,self.world,[fid],self.directory,out,[q.id for q in candidates[:3]])
-        return {'frames':[self.world.frames[fid].model_dump() for fid in frame_ids]}
+        return {'frames':[self.world.frames[fid].model_dump() for fid in frame_ids],
+                'spatial_evidence':self._frame_evidence(frame_ids)}
     def connections(self,from_scene,to_scene):
         scenes,edges=graph_route(self.world,from_scene,to_scene)
         first_passage=[tid for tid in edges if not self.world.transitions[tid].traversed]
@@ -360,11 +372,26 @@ class DomainTools:
         atomic_json(self.directory/'reference_selection.json',selection_audit)
         atomic_json(self.directory/'prepared.json',payload);atomic_json(self.directory/'references.json',[r.model_dump() for r in refs]);self.prepared=payload
         return {'prepared':True,'timing':timing_contract,'reference_mapping':reference_mapping,'reference_order':[{'kind':r.kind,'artifact_id':r.artifact_id,'media_type':r.media_type} for r in refs]}
+    def _check_observation(self,frame_ids=(),evidence=()):
+        allowed=getattr(self,'observation_frame_ids',None)
+        if allowed is None:return
+        cut_id=self.observation_cut_id
+        excluded={fid for fid,f in self.world.frames.items() if f.cut_id==cut_id and fid not in allowed}
+        if set(frame_ids)&excluded:
+            raise ValueError('Discarded continuation-prefix frames are reconstruction-only, not new story observations')
+        allowed_hashes={self.world.frames[fid].artifact_id for fid in allowed}
+        excluded_hashes={self.world.frames[fid].artifact_id for fid in excluded}-allowed_hashes
+        for e in evidence:
+            sha=e.artifact_id if hasattr(e,'artifact_id') else e['artifact_id']
+            if sha in excluded_hashes:
+                raise ValueError('Discarded continuation-prefix evidence cannot establish a new state')
+
     def register_frames(self,registrations):
         registrations=ARGUMENTS['register_frames'].model_validate({'registrations':registrations}).model_dump()['registrations']
         # Check the whole batch before assigning fields. A later invalid source
         # or interval must not leave the earlier registrations partly applied.
         for r in registrations:
+            self._check_observation([r['frame_id']]+([r['end_frame_id']] if r.get('end_frame_id') else []),r['evidence'])
             f=self.world.frames[r['frame_id']];self.store.evidence(r['evidence'])
             if r.get('end_frame_id'):
                 end=self.world.frames[r['end_frame_id']]
@@ -384,6 +411,7 @@ class DomainTools:
         staged_scenes=dict(self.world.scenes);staged_transitions=dict(self.world.transitions);staged_objects=dict(self.world.objects)
         for raw in scenes:
             s=Scene.model_validate(raw).model_copy(deep=True)
+            self._check_observation(s.frame_ids)
             for fid in s.frame_ids:
                 if fid not in self.world.frames:raise ValueError('Unknown frame')
             previous=staged_scenes.get(s.id)
@@ -393,6 +421,7 @@ class DomainTools:
             staged_scenes[s.id]=s
         for raw in transitions:
             t=Transition.model_validate(raw).model_copy(deep=True);self.store.evidence(t.evidence)
+            self._check_observation(t.frame_ids,t.evidence)
             for fid in t.frame_ids:
                 if fid not in self.world.frames:raise ValueError('Unknown transition frame')
             previous=staged_transitions.get(t.id)
@@ -400,6 +429,7 @@ class DomainTools:
             staged_transitions[t.id]=t
         for raw in objects:
             o=DynamicState.model_validate(raw).model_copy(deep=True);self.store.evidence(o.evidence)
+            self._check_observation([o.last_visible_frame_id],o.evidence)
             if o.last_visible_frame_id not in self.world.frames:raise ValueError('Unknown last-visible frame')
             previous=staged_objects.get(o.object_id)
             if previous:o.state_version=previous.state_version+1
@@ -407,6 +437,7 @@ class DomainTools:
         self.world.scenes.update(staged_scenes);self.world.transitions.update(staged_transitions);self.world.objects.update(staged_objects)
         return {'scenes':len(scenes),'transitions':len(transitions),'objects':len(objects)}
     def set_character(self,artifact_id,evidence):
+        self._check_observation(evidence=evidence)
         self.store.asset(artifact_id);self.store.evidence(evidence)
         if not evidence:raise ValueError('Character changes need evidence')
         self.world.character_artifact_id=artifact_id;self.world.character_evidence=[Evidence.model_validate(e) for e in evidence]

@@ -7,8 +7,7 @@ from PIL import Image
 from .config import resolve
 from . import video_backend
 from .store import Store,atomic_json,read_json,safe_id,digest
-from .types import World,FrameRecord,Decision,Feedback,RepairPlan,Reference
-from .provenance import validate_rgb_references
+from .types import World,FrameRecord,Decision,Feedback,RepairPlan
 from .brain import Codex, reasoning_session
 from .tools import DomainTools,CATALOG,PHASE_TOOLS
 from .media import extract_frames,contact_sheet,tail,probe
@@ -64,11 +63,13 @@ class Harness:
         common=video_backend.instructions(self.cfg,'brain.txt')
         skill=video_backend.instructions(self.cfg,'prepare.txt' if tools.phase=='prepare' else 'analyze.txt')
         from contextlib import ExitStack
-        from .recovery import BrainRecovery
+        from .recovery import BrainRecovery, RoundBudget, BrainPaused
         recovery=BrainRecovery(self.cfg['brain'].get('max_recovery_rounds',6))
+        budget=RoundBudget(self.cfg['brain'])
         history=[];start_round=0
-        checkpoint=tools.directory/'brain_prepare_checkpoint.json' if tools.phase=='prepare' else None
+        checkpoint=tools.directory/f'brain_{tools.phase}_checkpoint.json'
         identity={'instruction':instruction,'world_version':context['world_version'],'duration':context.get('duration')}
+        if 'retained_interval' in context:identity['retained_interval']=context['retained_interval']
         if checkpoint and checkpoint.exists():
             saved=read_json(checkpoint)
             if saved['identity']!=identity:raise ValueError('Preparation checkpoint belongs to different instructions/world')
@@ -79,21 +80,37 @@ class Harness:
                 tools.route=RoutePlan.model_validate(saved['route'])
             images=[Path(p) for p in saved['images']]
             recovery=BrainRecovery(recovery.budget,saved.get('recovery'))
+            budget=RoundBudget(self.cfg['brain'],saved.get('round_budget'))
             if saved.get('done'):return saved['result']
         def checkpoint_state(next_round,done,result):
             if checkpoint:
                 atomic_json(checkpoint,{'identity':identity,'world':tools.world.model_dump(),'history':history,
                     'next_round':next_round,'images':[str(p) for p in images],'edits':tools.edits,'prepared':tools.prepared,
                     'route':tools.route.model_dump() if tools.route else None,
-                    'done':done,'result':result,'recovery':recovery.snapshot()})
+                    'done':done,'result':result,'recovery':recovery.snapshot(),
+                    'round_budget':budget.snapshot()})
 
-        if recovery.used>recovery.budget:raise RuntimeError(recovery.exhausted_message())
+        def finish_prepared(next_round):
+            # Only a successful terminal domain operation can complete this phase.
+            if tools.phase!='prepare' or tools.prepared is None or recovery.feedback or not history:
+                return False
+            last=history[-1]
+            if last['call']['name']!='prepare_wan' or last['result'].get('prepared') is not True:
+                return False
+            from .preparation import validate_preparation
+            validate_preparation(self.cfg,self.store,tools.directory,tools.prepared)
+            checkpoint_state(next_round,True,{'prepared':True})
+            return True
+
+        if finish_prepared(start_round):return {'prepared':True}
+        if recovery.used>recovery.budget:raise BrainPaused(recovery.exhausted_message())
         with ExitStack() as sessions:
             brain=sessions.enter_context(reasoning_session(self.cfg,codex_factory=Codex))
             i=start_round
             # Each failed reasoning/tool round can earn one bounded replacement
             # round. Durable counters prevent resume from resetting the budget.
-            while i<self.cfg['brain']['max_tool_rounds']+min(recovery.used,recovery.budget):
+            while budget.allow(i,min(recovery.used,recovery.budget)):
+                checkpoint_state(i,False,{})
                 prompt=common+'\n'+skill+'\nUSER INSTRUCTION:\n'+instruction+'\nCONTEXT:\n'+json.dumps(context,ensure_ascii=False)+\
                        '\nAVAILABLE TOOLS:\n'+json.dumps({k:{'description':v['description']} for k,v in CATALOG.items() if k in PHASE_TOOLS[tools.phase]},ensure_ascii=False)+'\nTOOL HISTORY:\n'+json.dumps(history,ensure_ascii=False)
                 if recovery.feedback:prompt+='\nVALIDATION FEEDBACK:\n'+json.dumps(recovery.feedback,ensure_ascii=False)
@@ -112,13 +129,16 @@ class Harness:
                         self.store.event('brain_timeout',{'phase':tools.phase,'round':i,'retry':retry})
                         if retry:raise
                         sessions.close();brain=sessions.enter_context(reasoning_session(self.cfg,codex_factory=Codex))
-                result={}
+                result={};round_calls=[]
                 if decision is not None:
                     self.store.event('brain_decision',decision.model_dump())
                     if decision.calls:images=[]
                     for call,result in execute_calls(tools,decision.calls,self.cfg):
+                        round_calls.append((call,result))
                         if 'error' in result:
-                            failures.append({'kind':'tool','call':call.model_dump(),'error':result['error']})
+                            failure={'kind':'tool','call':call.model_dump(),'error':result['error']}
+                            if 'repair' in result:failure['repair']=result['repair']
+                            failures.append(failure)
                         history.append({'call':call.model_dump(),'result':result})
                         if result.get('full_context_requested'):brain.force_full_context=True
                     if tools.visuals:images=tools.visuals[:12]
@@ -134,12 +154,16 @@ class Harness:
                     allowed=recovery.record(failures)
                     self.store.event('brain_recovery',{'phase':tools.phase,'round':i,**recovery.feedback})
                 else:recovery.feedback=None
+                if not failures:budget.observe(i,round_calls)
                 done=decision is not None and decision.done and not failures
                 checkpoint_state(i+1,done,result)
-                if not allowed:raise RuntimeError(recovery.exhausted_message())
+                if not allowed:raise BrainPaused(recovery.exhausted_message())
+                if finish_prepared(i+1):return {'prepared':True}
                 if done:return result
                 i+=1
-        raise RuntimeError('Brain exceeded bounded tool budget; inspect decision logs and resume')
+        raise BrainPaused(f'Brain {tools.phase} paused after {i} rounds: no recent new progress or '
+                          f'total limit {budget.cap} reached. Checkpoint and completed tools are saved; '
+                          'inspect the decision logs before continuing with a revised round budget.')
     def _context(self,world):
         # Keep long-horizon state compact. All frames remain retrievable by explicit tools.
         workflow=self.store.root/'_internal/workflow.json'
@@ -245,22 +269,8 @@ class Harness:
             if not (attempt/(prefix+'_job.json')).exists() and not (attempt/(prefix+'_request.json')).exists():
                 from .revision import recover_route_review
                 recover_route_review(self,attempt)
-                base=World.model_validate(read_json(attempt/'base_world.json'))
-                refs=[Reference.model_validate(r) for r in read_json(attempt/'references.json')]
-                from .route_geometry import validate_route_review
-                from .voices import validate_voice_references
-                provenance=validate_rgb_references(self.store,base,refs)
-                from .reference_policy import validate_selection
-                from .types import RoutePlan
-                route=RoutePlan.model_validate(read_json(attempt/'route.json')) if (attempt/'route.json').exists() else None
-                selection_path=attempt/'reference_selection.json'
-                selection=read_json(selection_path).get('selection') if selection_path.exists() else None
-                validate_voice_references(self.store,refs,read_json(attempt/'prepared.json')['parameters'].get('audio',False),
-                                          (selection or {}).get('speaking_characters',[]))
-                audit=validate_selection(self.store,base,refs,route,selection,video_backend.settings(self.cfg)['reference_budget'],provenance)
-                validate_route_review(self.cfg,attempt,refs,world=base,provenance=provenance)
-                atomic_json(selection_path,audit)
-                atomic_json(attempt/'reference_provenance.json',provenance)
+                from .preparation import validate_preparation
+                validate_preparation(self.cfg,self.store,attempt)
             client=WanClient(self.cfg)
             generated=client.generate(read_json(attempt/'prepared.json'),attempt)
             self.store.put(generated,'generated_video',metadata={'cut_id':cut_id,'attempt':state['attempt']})
@@ -303,6 +313,8 @@ class Harness:
         return state
     def analyze(self,cut_id,video,attempt,world,instruction):
         attempt=Path(attempt)
+        from .retained import retained_interval
+        interval=retained_interval(attempt,video)
         sample_root,rows,sampling=sample_video(video,attempt,self.cfg['geometry']['sample_fps'])
         frame_dir=sample_root/'frames'
         for row in rows:
@@ -315,6 +327,13 @@ class Harness:
         from .segmentation import ingest
         prompts,masks,instance_masks=ingest(self,rows,sample_root,attempt,world,instruction,sheets,
             codex=lambda cfg: reasoning_session(cfg,codex_factory=Codex),worker=worker,session_type=VGGTSession,reconstruct=reconstruct_frames)
+        # Full originals remain reconstruction evidence. Semantic analysis sees
+        # only the actual retained story, without changing source frame numbers.
+        sampled=[r for r in rows if r['index']>=interval['start_frame']]
+        if not sampled:raise ValueError('No retained samples for story analysis')
+        sheets=[]
+        for i in range(0,len(sampled),16):
+            p=attempt/f'retained_contact_{i//16:03d}.jpg';contact_sheet(sampled[i:i+16],p);sheets.append(p)
         # Show the brain segmentation and depth evidence, not only raw RGB.
         overlay_rows=[];depth_rows=[]
         for row in sampled:
@@ -331,17 +350,20 @@ class Harness:
             if data:
                 p=attempt/(label+'_contact.jpg');contact_sheet(data[:16],p);sheets.append(p)
         tools=DomainTools(self.cfg,self.store,world,attempt,'analyze');context=self._context(world)
+        tools.observation_frame_ids={r['id'] for r in sampled}
+        tools.observation_cut_id=cut_id
         analysis_state_path=self.store.cut(cut_id)/'state.json'
         analysis_state=read_json(analysis_state_path) if analysis_state_path.exists() else {}
         if analysis_state.get('planner_task'):
             context['story_task']=analysis_state['planner_task']
             context['story_task_observation_rule']='These are requested outcomes, not observations. Register only what the accepted footage actually shows, including missing/changed setups; never infer success from the instruction.'
         context['ingestion_review']={k:analysis_state.get(k) for k in ('review_source','visual_passed')}
-        context['sampling']={'sample_fps':sampling['sample_fps'],'frame_count':len(rows),
+        context['sampling']={'sample_fps':sampling['sample_fps'],'frame_count':len(sampled),
             'source_fps':sampling['source_fps'],'includes_tail':True,
             'scope':'Only these reconstruction samples are segmented and available for visual-memory registration. Last-visible means latest visible sampled frame.'}
+        context['retained_interval']=interval
         context['frames']=[{'id':f.id,'artifact_id':f.artifact_id,'index':f.index,'timestamp':f.timestamp,'localized':f.pose is not None,'mask_artifact_id':f.mask_artifact_id}
-            for f in world.frames.values() if f.cut_id==cut_id]
+            for f in world.frames.values() if f.id in tools.observation_frame_ids]
         atomic_json(attempt/'instance_masks.json',instance_masks)
         context['instance_mask_manifest']=self.store.put(attempt/'instance_masks.json','instance_mask_index')
         sampled_indices={r['index'] for r in sampled}
@@ -359,13 +381,14 @@ class Harness:
         summaries={}
         for m in instance_masks:
             key=m['object'];f=world.frames.get(f'{cut_id}_f{m["frame_index"]:08d}')
-            if f and (key not in summaries or m['frame_index']>summaries[key]['frame_index']):
+            if f and f.id in tools.observation_frame_ids and (key not in summaries or m['frame_index']>summaries[key]['frame_index']):
                 summaries[key]={'frame_index':m['frame_index'],'frame_id':f.id,'artifact_id':f.artifact_id,'mask_artifact_id':m['artifact_id']}
         context['last_detected_per_track']=summaries
         context['cut_id']=cut_id
         context['registration_instruction']='Use ASCII scene/view IDs. Use end_frame_id for explicit scene intervals. Otherwise unlabeled frames inherit the nearest scene label as a fallback. Preserve all relevant scene transitions.'
         context['visual_legend']='Raw contact sheets; mask_contact shows dynamic exclusions in red; depth_contact shows valid reconstructed depth, black means excluded/unknown.'
         self._brain_loop(tools,instruction,context,sheets+[self.store.asset(world.character_artifact_id)])
+        world=tools.world
         # Registered scene associations are applied to all frames by nearest labeled interval.
         current=[f for f in world.frames.values() if f.cut_id==cut_id];labeled=[f for f in current if f.scene_id]
         if not labeled:raise ValueError('Analysis did not assign any scene')

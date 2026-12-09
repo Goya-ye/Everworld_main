@@ -184,18 +184,34 @@ def timed_route_trajectory(world,plan,cfg,output_duration,projection_budget):
     t,ids=validate_route_timeline(plan,output_duration)
     if not np.isfinite(output_duration) or output_duration<=0 or not np.isfinite(projection_budget) or projection_budget<1:
         raise ValueError('Full timeline needs positive output duration and at least1 second of projection budget')
-    violations=[]
-    for left,right,dt in zip(ids[:-1],ids[1:],np.diff(t)):
+    violations=[];segments=[]
+    for index,(left,right,dt) in enumerate(zip(ids[:-1],ids[1:],np.diff(t))):
         p0,p1=poses[left],poses[right]
         angle=np.rad2deg((Rotation.from_matrix(p0[:3,:3]).inv()*Rotation.from_matrix(p1[:3,:3])).magnitude())
         minimum=max(1.5*np.linalg.norm(p1[:3,3]-p0[:3,3])/cfg['max_translation_speed'],
                     1.5*angle/cfg['max_rotation_deg_per_second'])
+        segments.append({'timeline_index':index,'from_pose_index':left,'to_pose_index':right,
+                         'allocated_seconds':float(dt),'minimum_motion_seconds':float(minimum),
+                         'violates_speed':bool(dt+1e-6<minimum)})
         if dt+1e-6<minimum:
             violations.append(f'timeline segment {left}->{right} needs at least{minimum:.3f}s in OUTPUT time, got{dt:.3f}s')
     if violations:
-        raise ValueError(f'{len(violations)} timeline speed-limit violation(s):\n'+'\n'.join(violations)+
+        from .recovery import ToolRepairError
+        minimum_total=sum(s['minimum_motion_seconds'] for s in segments)
+        raise ToolRepairError(f'{len(violations)} timeline speed-limit violation(s):\n'+'\n'.join(violations)+
                          '\nRevise all listed segments together; redistribute movement/hold times without truncating the route. '
-                         'The planner must author the revised timeline; no times have been changed automatically.')
+                         'The planner must author the revised timeline; no times have been changed automatically.',
+                         {'code':'route_timing_speed','segments':segments,
+                          'output_duration':float(output_duration),'minimum_motion_total_seconds':float(minimum_total),
+                          'motion_fits_duration':bool(minimum_total<=output_duration+1e-6),
+                          'remaining_seconds_after_minimum_motion':float(output_duration-minimum_total),
+                          'preferred_change':'timeline' if minimum_total<=output_duration+1e-6 else 'route_feasibility',
+                          'instruction':'If motion fits, first redistribute timeline times while retaining enough time for story actions. '
+                          'Keep valid anchors, endpoint, projection_sources and edits unless separate evidence requires a change. '
+                          'If minimum motion alone exceeds duration, retiming cannot fix it: inspect unnecessary planned detours '
+                          'without dropping required historical anchors or changing requested duration. '
+                          'Submit a complete corrected plan_route; unchanged joint sources reuse the reconstruction cache. '
+                          'Do not repeat retrieval/localization/editing merely because timing failed. All validators still apply.'})
     fps=cfg['render_fps']
     count=int(np.floor(min(output_duration,projection_budget)*fps+1e-8))
     if count<2:raise ValueError('Projection timeline has too few frames')

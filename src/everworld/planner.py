@@ -37,6 +37,8 @@ class StoryPlan(Record):
     remaining_segments: list[StorySegment]
     observed_progress: str = Field(min_length=1)
     missing_conditions: list[str] = Field(default_factory=list, description='Blocking conflicts remaining after considering coherent setup repairs for the next executable segment. Keep future-only gaps in their segment preconditions and observed_progress.')
+    remaining_core_outcomes: list[str] = Field(default_factory=list, description='User-story outcomes still unachieved, separate from visual quality or staging defects in completed actions. Required to explain a blocked plan after a review-budget continuation.')
+    quality_notes: list[str] = Field(default_factory=list, description='Unresolved visual or presentation discrepancies. Preserve them on completion; they do not themselves require another segment or user acceptance.')
 
     @model_validator(mode='after')
     def valid_order(self):
@@ -47,6 +49,8 @@ class StoryPlan(Record):
             seen.add(segment.id)
         if self.status == 'complete' and self.remaining_segments:
             raise ValueError('Complete plan cannot contain remaining segments')
+        if self.status == 'complete' and (self.remaining_core_outcomes or self.missing_conditions):
+            raise ValueError('Complete plan cannot contain unmet core outcomes or blocking prerequisites')
         if self.status == 'ready':
             if not self.remaining_segments or self.missing_conditions:
                 raise ValueError('Ready plan needs a next segment and no blocking missing conditions')
@@ -113,13 +117,13 @@ def _hash(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
-def _validate_evidence(plan, world):
+def _validate_evidence(plan, world, eligible=None):
     for segment in plan.remaining_segments:
         for condition in segment.preconditions:
             if condition.support == 'observed' and not condition.frame_ids:
                 raise ValueError('Observed spatial/object prerequisites require accepted frame evidence')
             for fid in condition.frame_ids:
-                if fid not in world.frames or world.frames[fid].cut_id not in world.accepted_cut_ids:
+                if fid not in world.frames or world.frames[fid].cut_id not in world.accepted_cut_ids or (eligible is not None and fid not in eligible):
                     raise ValueError(f'Not an accepted observation: {fid}')
 
 
@@ -132,11 +136,16 @@ def plan_story(harness):
     if any(s['status'] != 'accepted' for s in states):
         raise ValueError('Finish reviewing/processing the existing cut before planning the next one')
     world = store.world()
+    from .retained import accepted_intervals, retained_frame
+    intervals=accepted_intervals(store,world)
+    eligible={fid for fid,f in world.frames.items()
+              if f.cut_id in world.accepted_cut_ids and retained_frame(f,intervals)}
     manifest = read_json(store.root/'_internal/story.json')
     script = store.asset(manifest['script_artifact_id']).read_text(encoding='utf-8-sig')
     from .video_backend import instructions, settings as video_settings, provider
     rules = instructions(cfg, 'planner.txt')
     history = [{k: s.get(k) for k in ('cut_id', 'attempt', 'instruction', 'duration', 'planner_task', 'review_source', 'visual_passed')} for s in states if s['cut_id'] in world.accepted_cut_ids]
+    for task in history:task['retained_interval']=intervals.get(task['cut_id'],{'start_frame':0,'start_seconds':0.0})
     settings = cfg.get('planner', {})
     identity = {'script': manifest['script_artifact_id'], 'world': world.model_dump(), 'accepted_tasks': history,
                 'rules': rules, 'settings': settings, 'brain': cfg['brain'], 'schema': PlannerReply.model_json_schema()}
@@ -147,19 +156,21 @@ def plan_story(harness):
     if result_path.exists():
         saved = read_json(result_path)
         plan = StoryPlan.model_validate(saved['plan'])
-        _validate_evidence(plan, world)
+        _validate_evidence(plan, world, eligible)
         atomic_json(store.root/'story_plan.json', saved)
         return saved
     previous_path = store.root/'story_plan.json'
     context = harness._context(world)
     context.update(script=script, accepted_tasks=history, target_duration=settings.get('target_duration', 15),
+                   retained_intervals=intervals,
+                   completion_policy='Complete when core story outcomes are achieved in retained observations. Keep unresolved quality notes and failed review records; do not block solely to ask approval of exhausted quality retries. Block only for genuinely unachieved core outcomes or necessary prerequisites that cannot be coherently resolved.',
                    video_budget={k: video_settings(cfg)[k] for k in ('max_total_video_seconds', 'max_input_video_seconds', 'continuation_seconds')},
                    previous_plan=read_json(previous_path)['plan'] if previous_path.exists() else None,
                    frames={fid: {k: getattr(f, k) for k in ('cut_id', 'timestamp', 'scene_id', 'view_id', 'roles', 'reason')}
-                           for fid, f in world.frames.items() if f.cut_id in world.accepted_cut_ids})
+                           for fid, f in world.frames.items() if fid in eligible})
     images = [store.asset(world.character_artifact_id)]
     labels = ['Current unified character sheet (identity only, no environment evidence)']
-    if world.current_frame_id:
+    if world.current_frame_id and world.current_frame_id in eligible:
         images.append(store.asset(world.frames[world.current_frame_id].artifact_id))
         labels.append(world.current_frame_id)
     inspected = labels[1:]
@@ -186,7 +197,10 @@ def plan_story(harness):
                     feedback = []
                     continue
                 plan = reply.plan
-                _validate_evidence(plan, world)
+                _validate_evidence(plan, world, eligible)
+                if (plan.status=='blocked' and any(t.get('review_source')=='revision_budget' for t in history)
+                    and not plan.remaining_core_outcomes):
+                    raise ValueError('A blocked plan after bounded review must identify genuinely remaining core story outcomes. If core actions are complete, return complete with quality_notes; do not request approval solely for retained visual discrepancies.')
             except (ValueError, KeyError) as exc:
                 feedback = [str(exc)]
                 continue

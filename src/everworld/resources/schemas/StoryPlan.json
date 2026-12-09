@@ -164,6 +164,22 @@
       },
       "title": "Missing Conditions",
       "type": "array"
+    },
+    "remaining_core_outcomes": {
+      "description": "User-story outcomes still unachieved, separate from visual quality or staging defects in completed actions. Required to explain a blocked plan after a review-budget continuation.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Remaining Core Outcomes",
+      "type": "array"
+    },
+    "quality_notes": {
+      "description": "Unresolved visual or presentation discrepancies. Preserve them on completion; they do not themselves require another segment or user acceptance.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Quality Notes",
+      "type": "array"
     }
   },
   "required": [

@@ -1,4 +1,5 @@
 Write observation descriptions and reasoning in English; preserve literal observed text when relevant.
+Only the retained interval supplied by the harness is new story content. Original frame indices/timestamps are preserved after assembly trimming. Do not infer a new action or state reset from discarded continuation-prefix frames in older historical records; use retained observations and the accepted ending.
 
 TOOL CONTRACT: use the exact fields and enum values in the response schema. Frame roles are only environment, anchor, dynamic and entry; transition, interaction and tail are not frame roles. Register a scene connection as a Transition through update_memory; describe interaction/tail observations in the frame reason. The complete decision is checked before any of its tools run. Correct all reported field errors together without changing observations merely to fit a type.
 

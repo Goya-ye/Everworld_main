@@ -64,6 +64,7 @@ class Workflow:
 
     def _save(self, data, status):
         data['status'] = status
+        if status != 'needs_attention':data.pop('pause_reason', None)
         atomic_json(self.path, data)
 
     def status(self):
@@ -83,11 +84,24 @@ class Workflow:
             result['next_command'] = f'everworld review {self.store.root.name} --accept OR --feedback "your correction"'
         if saved.get('planner_result') and saved['status'] in ('blocked','complete'):
             result['planner_result'] = saved['planner_result']
+        if saved['status']=='needs_attention':
+            result['reason']=saved['pause_reason']
+            result['next_command']=f'everworld continue {self.store.root.name}'
         result['failed_reviews_retained'] = [read_json(p)['cut_id'] for p in self.store.cut_states()
                                             if read_json(p).get('visual_passed') is False]
         return result
 
     def drive(self):
+        from .recovery import BrainPaused
+        try:
+            return self._drive()
+        except BrainPaused as error:
+            saved=read_json(self.path)
+            saved['pause_reason']=str(error)
+            self._save(saved,'needs_attention')
+            return self.status()
+
+    def _drive(self):
         saved = read_json(self.path)
         h = self.harness
         while True:
