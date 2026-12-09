@@ -113,7 +113,26 @@ class DomainTools:
         return result
     def _frame_evidence(self,frame_ids):
         from .frame_evidence import frame_evidence
-        return frame_evidence(self.world,frame_ids,self.route_geometry,self.cfg['geometry'])
+        from .reference_policy import coverage_role_options
+        result=frame_evidence(self.world,frame_ids,self.route_geometry,self.cfg['geometry'])
+        for row in result['frames']:
+            row['coverage_roles']=coverage_role_options(self.world,self.route,row['frame_id'])
+        result['coverage_roles_route_pending']=self.route is None
+        return result
+    def reference_contract(self,continuation=None):
+        from .reference_policy import selection_contract
+        ids=([s.frame_id for s in self.route.projection_sources]+self.route.anchor_frame_ids) if self.route else []
+        if self.world.current_frame_id:ids.append(self.world.current_frame_id)
+        ids=list(dict.fromkeys(ids));refs=[];seen=set()
+        if continuation:
+            refs.append(Reference(artifact_id=continuation['artifact_id'],kind='continuation',
+                                  media_type='reference_video',duration=continuation['duration'],reason='Available continuation'))
+        for fid in ids:
+            for aid in (self.world.frames[fid].artifact_id,self.world.frames[fid].edited_artifact_id):
+                if aid and aid not in seen:
+                    seen.add(aid);refs.append(Reference(artifact_id=aid,kind='environment',media_type='reference_image',
+                                                       reason='Available core scene RGB; not automatically selected'))
+        return selection_contract(self.world,self.route,ids,refs)
     def retrieve(self,query='',scene_id=None,limit=16):
         from .media import contact_sheet
         from .retrieval import FrameIndex

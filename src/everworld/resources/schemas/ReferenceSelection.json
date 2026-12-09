@@ -9,6 +9,7 @@
           "type": "integer"
         },
         "role": {
+          "description": "Choose an allowed role from the latest reference_selection_contract for this candidate. Roles use its registered scene and recorded transition membership, not merely scenery visible through a doorway. One frame may have multiple legal roles; the brain chooses its evidenced use.",
           "enum": [
             "current",
             "start",
@@ -50,7 +51,7 @@
           "type": "array"
         },
         "covered_by": {
-          "description": "Selected reference hashes that compensate for omitted views, if any.",
+          "description": "Bind to omission_kind: continuation_covered permits ONLY final selected continuation video hashes; rgb_covered requires at least one final selected scene RGB hash and optionally continuation; out_of_view/budget require an empty list. Use binding_options in the latest contract; projection, character and object-appearance references cannot replace scene RGB.",
           "items": {
             "type": "string"
           },
@@ -73,7 +74,7 @@
             }
           ],
           "default": null,
-          "description": "Required for omitted unified core frames: sufficient continuation RGB; sufficient selected scene RGB; unique view outside the complete camera/action scope including reasonable following/turn/occlusion-release margin and unnecessary for spatial/connection understanding; or full Wan budget with explicit tradeoff. Projection/character alone cannot replace scene appearance.",
+          "description": "For uploaded core RGB use null. For an omitted core, keep selected_artifact_ids empty and bind covered_by according to this choice: continuation_covered means sufficient continuation RGB; rgb_covered means sufficient selected scene RGB; out_of_view means unnecessary across the full camera/action scope including reasonable following/turn/occlusion-release margin; budget means a full reference budget with an explicit tradeoff. The brain must judge visual sufficiency.",
           "title": "Omission Kind"
         },
         "reason": {

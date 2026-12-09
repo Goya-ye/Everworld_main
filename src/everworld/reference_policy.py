@@ -8,6 +8,108 @@ def crosses_scenes(route):
     return bool(route and (len(route.scene_ids)>1 or route.transition_ids or route.mode=='explore'))
 
 
+def coverage_role_options(world, route, fid):
+    """Legal bookkeeping roles only; visual usefulness remains a Brain decision."""
+    frame=world.frames.get(fid)
+    if frame is None or frame.cut_id not in world.accepted_cut_ids:return []
+    current=world.frames.get(world.current_frame_id)
+    current_scene=current.scene_id if current else None
+    if not crosses_scenes(route):
+        return [{'role':'current','transition_id':None}] if frame.scene_id==current_scene else []
+    options=[]
+    if frame.scene_id==current_scene:options.append({'role':'start','transition_id':None})
+    unknown=route_has_unknown_destination(route)
+    if not unknown and route.scene_ids and frame.scene_id==route.scene_ids[-1]:
+        options.append({'role':'destination','transition_id':None})
+    intermediate=route.scene_ids[1:] if unknown else route.scene_ids[1:-1]
+    if frame.scene_id in intermediate:options.append({'role':'intermediate','transition_id':None})
+    for tid in route.transition_ids:
+        if tid in world.transitions and fid in world.transitions[tid].frame_ids:
+            options.append({'role':'transition','transition_id':tid})
+    return options
+
+
+def coverage_binding_options(refs):
+    continuation=[r.artifact_id for r in refs if r.kind=='continuation']
+    rgb=[r.artifact_id for r in refs if r.kind in ('environment','destination','transition')
+         and r.media_type=='reference_image']
+    return {
+        'upload':{'selected_artifact_ids':rgb,'omission_kind':None,
+                  'rule':'Select only same-view RGB derived from this candidate frame; listed IDs are not automatically compatible with every frame.'},
+        'continuation_covered':{'allowed_covered_by':continuation,'minimum_items':1,
+                                'rule':'Only continuation reference_video IDs; no environment images, projection or character.'},
+        'rgb_covered':{'allowed_covered_by':rgb+continuation,'must_include_one_of':rgb,
+                       'rule':'At least one scene RGB reference; continuation may supplement it.'},
+        'out_of_view':{'covered_by':[],'rule':'Explain why this view is unnecessary across the full camera/action scope.'},
+        'budget':{'covered_by':[],'rule':'Only when the final reference budget is full; record the remaining appearance gap.'}}
+
+
+def selection_contract(world,route,frame_ids,refs=()):
+    return {'scene_mode':'cross_scene' if crosses_scenes(route) else 'same_scene',
+            'route_pending':route is None,
+            'candidates':[{'frame_id':fid,'registered_scene_id':world.frames[fid].scene_id,
+                           'allowed_roles':coverage_role_options(world,route,fid)}
+                          for fid in dict.fromkeys(frame_ids) if fid in world.frames],
+            'binding_options':coverage_binding_options(refs),
+            'rule':'Use the latest route contract. Before route planning roles are provisional. '
+                   'A view can have multiple legal roles; choose its evidenced use, never change the scene registration to fit a role. '
+                   'Seeing a destination through a doorway does not change the source frame\'s registered scene. '
+                   'Binding IDs must also be in the final selected references. '
+                   'For an omitted candidate, keep selected_artifact_ids empty and choose one omission_kind with matching covered_by. '
+                   'Availability is not proof of sufficient visual coverage; inspect images and explain that judgment.'}
+
+
+def _core_binding_error(c, refs, budget):
+    if c.selected_artifact_ids:
+        return 'Uploaded core RGB must not have an omission_kind' if c.omission_kind is not None else None
+    continuation={r.artifact_id for r in refs if r.kind=='continuation'}
+    scene_rgb={r.artifact_id for r in refs if r.kind in ('environment','destination','transition') and r.media_type=='reference_image'}
+    if c.omission_kind=='continuation_covered':
+        if not c.covered_by or not set(c.covered_by)<=continuation:
+            return 'Core continuation coverage must cite selected continuation RGB only'
+    elif c.omission_kind=='rgb_covered':
+        if not set(c.covered_by).intersection(scene_rgb) or not set(c.covered_by)<=(scene_rgb|continuation):
+            return 'Core RGB coverage must cite selected scene RGB (optionally with continuation), not projection or character'
+    elif c.omission_kind=='out_of_view':
+        if c.covered_by:return 'Out-of-view core omission must not claim replacement coverage'
+    elif c.omission_kind=='budget':
+        if len(refs)<budget:return 'Cannot omit a core for budget while Wan slots remain'
+        if c.covered_by:return 'Budget omission records a gap, not replacement coverage'
+    else:return 'Core RGB defaults to upload; omitted core requires explicit omission_kind'
+    return None
+
+
+def validate_selection_fields(world,refs,route,selection,budget):
+    """Report independent field conflicts together, without choosing replacements."""
+    cores={s.frame_id for s in route.projection_sources} if route else set()
+    issues=[]
+    for index,c in enumerate(selection.coverage):
+        path=f'selection.coverage[{index}]'
+        for fid in c.frame_ids:
+            if fid not in world.frames or world.frames[fid].cut_id not in world.accepted_cut_ids:continue
+            options=coverage_role_options(world,route,fid)
+            if {'role':c.role,'transition_id':c.transition_id} not in options:
+                message=('Transition candidate must belong to that observed transition' if c.role=='transition' else
+                         'Intermediate candidate must belong to a traversed intermediate scene' if c.role=='intermediate' else
+                         'Candidate scene does not match its coverage role')
+                issues.append({'field':path+'.role','message':message,'frame_id':fid,
+                               'registered_scene_id':world.frames[fid].scene_id,
+                               'supplied':{'role':c.role,'transition_id':c.transition_id},'allowed':options})
+            if fid in cores:
+                error=_core_binding_error(c,refs,budget)
+                if error:issues.append({'field':path+'.omission_kind/covered_by','message':error,'frame_id':fid,
+                                        'supplied':{'omission_kind':c.omission_kind,'covered_by':c.covered_by,
+                                                    'selected_artifact_ids':c.selected_artifact_ids},
+                                        'allowed':coverage_binding_options(refs)})
+    if issues:
+        from .recovery import ToolRepairError
+        raise ToolRepairError('\n'.join(f"{i['field']}: {i['message']}: {i['frame_id']}" for i in issues),
+            {'code':'reference_selection_fields','issues':issues,
+             'instruction':'Correct these coverage fields together using legal roles and the final selected reference IDs. '
+             'Do not change scene registration, choose replacement frames automatically, or repeat route reconstruction/editing '
+             'for a bookkeeping-only mismatch. Reassess visual sufficiency if your intended coverage claim changes; all existing validators still apply.'})
+
+
 def validate_selection(store, world, refs, route, selection, budget, provenance):
     if selection is None:
         raise ValueError('prepare_wan requires selection: record scene mode, candidate frames and coverage/omission reasons')
@@ -69,6 +171,7 @@ def validate_selection(store, world, refs, route, selection, budget, provenance)
                          'Observed but untraversed connections retain their real route IDs and candidate frames. '
                          'Only for an unobserved entrance on an explore route, use transition_id=null with empty '
                          'frame_ids, selected_artifact_ids and covered_by; do not invent transition IDs.')
+    validate_selection_fields(world,refs,route,selection,budget)
     rows=[];accounted=set()
     intermediate_scenes=set(route.scene_ids[1:] if unknown_destination else route.scene_ids[1:-1]) if cross else set()
     for c in selection.coverage:
@@ -142,28 +245,12 @@ def validate_core_selection(world, refs, route, selection, budget, sources):
         source=sources.get(r.artifact_id)
         if not source or source['artifact_id'] not in core_rgb:
             raise ValueError('Wan scene RGB must come from unified core evidence; neighbors are geometry-only. Promote needed views to projection_sources and replan first.')
-    continuation={r.artifact_id for r in refs if r.kind=='continuation'}
-    scene_rgb={r.artifact_id for r in refs if r.kind in ('environment','destination','transition') and r.media_type=='reference_image'}
     for fid in cores:
         rows=[c for c in selection.coverage if fid in c.frame_ids]
         if not rows:raise ValueError('Every unified core frame needs an upload/omission decision: '+fid)
         for c in rows:
-            if c.selected_artifact_ids:
-                if c.omission_kind is not None:raise ValueError('Uploaded core RGB must not have an omission_kind: '+fid)
-                continue
-            if c.omission_kind=='continuation_covered':
-                if not c.covered_by or not set(c.covered_by)<=continuation:
-                    raise ValueError('Core continuation coverage must cite selected continuation RGB only: '+fid)
-            elif c.omission_kind=='rgb_covered':
-                if not set(c.covered_by).intersection(scene_rgb) or not set(c.covered_by)<=(scene_rgb|continuation):
-                    raise ValueError('Core RGB coverage must cite selected scene RGB (optionally with continuation), not projection or character: '+fid)
-            elif c.omission_kind=='out_of_view':
-                if c.covered_by:raise ValueError('Out-of-view core omission must not claim replacement coverage: '+fid)
-            elif c.omission_kind=='budget':
-                if len(refs)<budget:raise ValueError('Cannot omit a core for budget while Wan slots remain: '+fid)
-                if c.covered_by:raise ValueError('Budget omission records a gap, not replacement coverage: '+fid)
-            else:
-                raise ValueError('Core RGB defaults to upload; omitted core requires explicit omission_kind: '+fid)
+            error=_core_binding_error(c,refs,budget)
+            if error:raise ValueError(error+': '+fid)
     if len(refs)<budget and not (selection.unused_slots_reason or '').strip():
         raise ValueError('Unified core selection with unused slots requires unused_slots_reason')
     return cores

@@ -111,6 +111,8 @@ class Harness:
             # round. Durable counters prevent resume from resetting the budget.
             while budget.allow(i,min(recovery.used,recovery.budget)):
                 checkpoint_state(i,False,{})
+                if tools.phase=='prepare' and hasattr(tools,'reference_contract'):
+                    context['reference_selection_contract']=tools.reference_contract(context.get('continuation'))
                 prompt=common+'\n'+skill+'\nUSER INSTRUCTION:\n'+instruction+'\nCONTEXT:\n'+json.dumps(context,ensure_ascii=False)+\
                        '\nAVAILABLE TOOLS:\n'+json.dumps({k:{'description':v['description']} for k,v in CATALOG.items() if k in PHASE_TOOLS[tools.phase]},ensure_ascii=False)+'\nTOOL HISTORY:\n'+json.dumps(history,ensure_ascii=False)
                 if recovery.feedback:prompt+='\nVALIDATION FEEDBACK:\n'+json.dumps(recovery.feedback,ensure_ascii=False)
