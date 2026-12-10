@@ -181,6 +181,7 @@ def _publish_review(store,state):
             'rejected':'Video rejected; awaiting revision based on feedback.',
             'stopped':'Task stopped.','running':{'prepare':'Preparing references; completed candidates appear as they become available.',
                 'generate':'Generating video; selected references are available in references.',
+                'trim_tail':'Inspecting the ending for optional frame-accurate trimming.',
                 'stitch':'Assembling videos.'}.get(state.get('stage'),'Preparing or generating video.')}
     write('status.txt',labels.get(state['status'],state['status'])+'\n'+f'Current version: attempt_{state["attempt"]:03d}\n')
     old=read_json(manifest) if manifest.exists() else []

@@ -1,3 +1,5 @@
+tail_trim:
+  enabled: true  # New attempts only; at most two seconds, original FPS preserved.
 brain:
   backend: codex_app_server
   model: gpt-6.1-sol

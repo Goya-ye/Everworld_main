@@ -205,7 +205,7 @@ class Feedback(Record):
     evidence: list[Evidence] = Field(default_factory=list)
 
 class RepairPlan(Record):
-    restart_stage: Literal['retrieve','route','edit','prepare_wan','generate','stitch','analyze']
+    restart_stage: Literal['retrieve','route','edit','prepare_wan','generate','trim_tail','stitch','analyze']
     rationale: str
     changes: list[str]
     evidence: list[Evidence]

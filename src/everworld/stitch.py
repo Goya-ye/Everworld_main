@@ -79,7 +79,7 @@ def _video_segment(source,start,path,info):
     run(['ffmpeg','-y','-v','error','-filter_complex_threads','1','-threads','2','-i',str(source),
          '-filter_complex',f'[0:v]trim=start_frame={start}:end_frame={info["frames"]},setpts=PTS-STARTPTS[v]',
          '-map','[v]','-an','-c:v','libx264','-qp','0','-preset','fast',
-         '-threads','4','-bf','0','-pix_fmt','yuv420p','-fps_mode','passthrough',
+         '-threads','4','-bf','0','-pix_fmt','yuv420p','-r',str(info['fps']),'-fps_mode','cfr',
          '-video_track_timescale',str(info['fps'].numerator),str(path)])
     actual=_info(path)
     if actual['frames']!=count or any(actual[k]!=info[k] for k in ('fps','width','height','pix_fmt')):
@@ -164,7 +164,9 @@ def _stitch(previous,current,output,cfg,*,reuse_report=False,cache_directory=Non
             contract=read_json(contract_path)
             if contract['version']!=2 or contract['overlap_seconds']<=0:
                 raise ValueError('Invalid continuation timing contract')
-            if abs(infos[i]['frames']/float(fps)-contract['output_seconds'])>1/float(fps):
+            from .tail_trim import provider_frame_count
+            provider_frames=provider_frame_count(source,infos[i])
+            if abs(provider_frames/float(fps)-contract['output_seconds'])>1/float(fps):
                 raise ValueError('Generated duration differs from the saved continuation timing contract')
             report=match_overlap(sources[i-1],source,cfg,float(fps),contract['overlap_seconds'],
                                  subject_mask=subject_mask,subject_frame_index=subject_frame_index)
@@ -182,7 +184,7 @@ def _stitch(previous,current,output,cfg,*,reuse_report=False,cache_directory=Non
     before_segments=time.perf_counter()
     for i,(source,info,start) in enumerate(zip(sources,infos,starts)):
         tick=time.perf_counter();count=info['frames']-start
-        signature={'version':2,'kind':'video','source_sha256':hashes[i],
+        signature={'version':3,'kind':'video','source_sha256':hashes[i],
                    'start_frame':start,'frames':count,
                    'format':{k:str(info[k]) for k in ('fps','width','height','pix_fmt')},
                    'encoding':'libx264 qp0 fast bf0 yuv420p; timebase=1/fps.numerator'}

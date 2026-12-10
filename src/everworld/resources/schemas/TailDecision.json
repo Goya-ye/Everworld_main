@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "keep",
+        "trim_tail"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "end_frame_exclusive": {
+      "title": "End Frame Exclusive",
+      "type": "integer"
+    },
+    "interaction_complete_frame": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Interaction Complete Frame"
+    },
+    "first_unwanted_frame": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First Unwanted Frame"
+    },
+    "observation": {
+      "title": "Observation",
+      "type": "string"
+    },
+    "limitation": {
+      "title": "Limitation",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "end_frame_exclusive",
+    "interaction_complete_frame",
+    "first_unwanted_frame",
+    "observation",
+    "limitation"
+  ],
+  "title": "TailDecision",
+  "type": "object"
+}

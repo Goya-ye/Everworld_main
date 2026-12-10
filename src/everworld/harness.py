@@ -18,8 +18,9 @@ from .review import make_overview,publish_review,publish_preparation
 from .sampling import sample_video
 from .scheduling import execute_calls
 from .cleanup import cleanup_completed_attempt
+from .tail_trim import process_tail_trim
 
-STAGES=['retrieve','route','edit','prepare_wan','generate','stitch','analyze']
+STAGES=['retrieve','route','edit','prepare_wan','generate','trim_tail','stitch','analyze']
 
 class Harness:
     def __init__(self,cfg,case):
@@ -199,7 +200,8 @@ class Harness:
         attempt=cut/f'attempt_{number:03d}';attempt.mkdir()
         video_backend.pin_attempt(self.cfg,attempt,new=True)
         state={'cut_id':cut_id,'instruction':instruction,'base_world_version':world.version,'attempt':number,'stage':'prepare','status':'running',
-               'duration':duration or video_backend.settings(self.cfg)['duration'],'workflow_version':2}
+               'duration':duration or video_backend.settings(self.cfg)['duration'],'workflow_version':2,
+               'tail_trim_enabled':self.cfg.get('tail_trim',{}).get('enabled',True)}
         if planner_task:
             state['planner_task']=planner_task
             atomic_json(attempt/'planner_task.json',planner_task)
@@ -276,6 +278,17 @@ class Harness:
             client=WanClient(self.cfg)
             generated=client.generate(read_json(attempt/'prepared.json'),attempt)
             self.store.put(generated,'generated_video',metadata={'cut_id':cut_id,'attempt':state['attempt']})
+            # Older saved attempts without this flag retain their original workflow.
+            state['stage']='trim_tail' if state.get('tail_trim_enabled',False) else 'stitch'
+            atomic_json(cut/'state.json',state)
+            publish_review(self.store,state)
+        if state['stage']=='trim_tail':
+            report=process_tail_trim(self,state)
+            original=self.store.put(attempt/'generated_original.mp4','provider_original',
+                                    metadata={'cut_id':cut_id,'attempt':state['attempt']})
+            self.store.put(attempt/'generated.mp4','retained_generated_video',[original],
+                           {'cut_id':cut_id,'attempt':state['attempt'],'tail_trim':report})
+            self.store.event('tail_trim',{'cut_id':cut_id,'attempt':state['attempt'],**report})
             state['stage']='stitch';atomic_json(cut/'state.json',state)
             publish_review(self.store,state)
         if state['stage']=='stitch':
@@ -424,19 +437,28 @@ class Harness:
             state['status']='rejected';atomic_json(cut/'state.json',state);publish_review(self.store,state)
             evidence_images=([attempt/'overview.jpg'] if (attempt/'overview.jpg').exists() else [])+list(attempt.glob('contact_*.jpg'))[:7]
             evidence_images+=sorted((attempt/'verifier').glob('detail_*.jpg'))
+            if (attempt/'tail_trim/report.json').exists():
+                evidence_images+=sorted((attempt/'tail_trim/evidence').glob('*.jpg'))
+                evidence_images=[p for p in evidence_images if not p.name.startswith('frame_')]
             if (attempt/'verifier_report.json').exists() and (attempt/'verifier/evidence.json').exists():
                 report=read_json(attempt/'verifier_report.json')
                 cited={eid for issue in report['verdict']['issues'] for eid in issue['evidence_ids']}
                 evidence_images += [Path(row['path']) for row in read_json(attempt/'verifier/evidence.json')
                                     if row['evidence_id'] in cited]
             evidence_images=list(dict.fromkeys(evidence_images))
-            context={'visible_evidence':[{'artifact_id':self.store.put(p,'review_contact'),'file':p.name} for p in evidence_images]}
+            context={'visible_evidence':[{'artifact_id':self.store.put(p,'review_contact'),'file':str(p)} for p in evidence_images]}
             for name in ['route.json','references.json','stitch_report.json','verifier_report.json']:
                 if (attempt/name).exists():context[name]=read_json(attempt/name)
+            if (attempt/'tail_trim/report.json').exists():
+                context['tail_trim']=read_json(attempt/'tail_trim/report.json')
+                context['tail_evidence']='tail_*.jpg and tail_trim overview depict the untrimmed original; review overview depicts retained output.'
             if (attempt/'prepared.json').exists():context['wan_prompt']=read_json(attempt/'prepared.json')['input']['prompt']
             with reasoning_session(self.cfg,codex_factory=Codex) as brain:
                 text,_=brain.ask('Choose the earliest necessary repair stage for this review feedback. Return only JSON matching '+json.dumps(RepairPlan.model_json_schema())+
                     ' Evidence fields must cite real artifact hashes from the supplied context, not verifier labels or invented IDs.'+
+                    ' Choose trim_tail when a misplaced trailing boundary can be corrected from the provider original, '
+                    'including restoring all frames after an early cut. This stage reruns only ending selection/export, '
+                    'never Wan. It cannot repair an original generation defect or remove more than the final two seconds.'+
                     '\nFeedback: '+message+'\nOriginal instruction: '+state['instruction']+'\nCurrent stage: '+state['stage']+
                     '\nEvidence and preparation context: '+json.dumps(context,ensure_ascii=False),evidence_images,attempt/'brain_repair')
             if text.startswith('```'):text=text.split('\n',1)[1].rsplit('```',1)[0]
@@ -469,8 +491,24 @@ class Harness:
         video_backend.pin_attempt(self.cfg,new,new=True)
         shutil.copyfile(old/'base_world.json',new/'base_world.json')
         state['instruction']+='\nRequested correction: '+read_json(old/'feedback.json')['message']+'\nRepair plan: '+json.dumps(repair,ensure_ascii=False)
-        if stage in ('stitch','analyze'):
+        if stage=='trim_tail':
+            original=old/'generated_original.mp4'
+            if not original.exists():original=old/'generated.mp4'
+            shutil.copyfile(original,new/'generated_original.mp4')
+            shutil.copyfile(original,new/'generated.mp4')
+            atomic_json(new/'tail_trim_feedback.json',{
+                'message':read_json(old/'feedback.json')['message'],
+                'original_instruction':(read_json(old/'tail_trim_feedback.json')['original_instruction']
+                    if (old/'tail_trim_feedback.json').exists() else read_json(cut/'state.json')['instruction']),
+                'previous_attempt':str(old),
+                'previous_trim':read_json(old/'tail_trim/report.json') if (old/'tail_trim/report.json').exists() else None})
+            state.update(stage='trim_tail',tail_trim_enabled=True)
+        elif stage in ('stitch','analyze'):
             shutil.copyfile(old/'generated.mp4',new/'generated.mp4');state['stage']=stage
+            if (old/'generated_original.mp4').exists():
+                shutil.copyfile(old/'generated_original.mp4',new/'generated_original.mp4')
+            if (old/'tail_trim').is_dir():
+                shutil.copytree(old/'tail_trim',new/'tail_trim',dirs_exist_ok=True)
             if stage=='analyze':
                 state['stage']='review'
                 if (old/'stitched.mp4').exists():shutil.copyfile(old/'stitched.mp4',new/'stitched.mp4')
@@ -488,12 +526,14 @@ class Harness:
             # Preserve prior evidence as read-only context; brain re-prepares only the necessary dependencies.
             atomic_json(new/'repair_context.json',{'previous_attempt':str(old),'restart_stage':stage,'repair':repair})
             state['stage']='prepare'
-        if stage in ('stitch','analyze','generate'):
+        if stage in ('trim_tail','stitch','analyze','generate'):
             from .revision import copy_preparation
             copy_preparation(old,new)
-        if stage in ('stitch','analyze'):
+        if stage in ('trim_tail','stitch','analyze'):
             if (old/'prepared.json').exists():shutil.copyfile(old/'prepared.json',new/'prepared.json')
         state['status']='running'
+        if stage not in ('trim_tail','stitch','analyze'):
+            state['tail_trim_enabled']=self.cfg.get('tail_trim',{}).get('enabled',True)
         atomic_json(new/'revision_state.json',state)
         new.rename(target)
         atomic_json(cut/'state.json',state)

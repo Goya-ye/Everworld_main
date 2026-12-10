@@ -75,6 +75,8 @@ def worker_config(cfg):
 
 
 def validate_runtime(cfg):
+    if type(cfg.get('tail_trim',{}).get('enabled',True)) is not bool:
+        raise ValueError('tail_trim.enabled must be true or false')
     for key in ('max_tool_rounds','max_total_tool_rounds'):
         value=cfg['brain'].get(key,20)
         if type(value) is not int or value < 1:

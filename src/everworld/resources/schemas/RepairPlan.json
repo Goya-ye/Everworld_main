@@ -78,6 +78,7 @@
         "edit",
         "prepare_wan",
         "generate",
+        "trim_tail",
         "stitch",
         "analyze"
       ],
