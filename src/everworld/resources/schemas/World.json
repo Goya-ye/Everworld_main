@@ -311,6 +311,54 @@
       "title": "FrameRecord",
       "type": "object"
     },
+    "MaskAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "asset_id": {
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "description": {
+          "description": "Visually identified physical object or part to keep excluded from static geometry.",
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Observed motion or explicitly requested future physical change; future changes remain intentions.",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "last_visible_frame_id": {
+          "title": "Last Visible Frame Id",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset_id",
+        "description",
+        "reason",
+        "last_visible_frame_id",
+        "evidence"
+      ],
+      "title": "MaskAsset",
+      "type": "object"
+    },
     "Pose": {
       "additionalProperties": false,
       "properties": {
@@ -509,6 +557,13 @@
         "$ref": "#/$defs/DynamicState"
       },
       "title": "Objects",
+      "type": "object"
+    },
+    "mask_assets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/MaskAsset"
+      },
+      "title": "Mask Assets",
       "type": "object"
     },
     "character_artifact_id": {

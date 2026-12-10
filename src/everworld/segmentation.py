@@ -1,4 +1,4 @@
-"""Motion-based segmentation planning and bounded ingestion recovery."""
+"""Motion and persistent mutable-asset segmentation with bounded ingestion recovery."""
 import json
 from pathlib import Path
 
@@ -8,8 +8,9 @@ import numpy as np
 from .media import contact_sheet
 from .sampling import map_sam_prompts, segmentation_directory
 from .store import atomic_json, digest, read_json
+from .types import Evidence, MaskAsset
 
-POLICY_VERSION = 2
+POLICY_VERSION = 3
 MOTION_POLICY = '''Select people, animals, and physical objects or parts that actually move,
 rotate, articulate, or deform relative to the surrounding scene in the observed footage.
 Camera motion is not object motion. Being mentioned, touched, sat on, or used as a support
@@ -23,8 +24,31 @@ walls, floor and furnishings are the current environment and must remain unmaske
 Mask only the moving part where possible (a swinging door leaf, not its frame or wall).
 Use short visual class names such as person, not character proper names. Judge actual
 video evidence rather than assuming the requested action succeeded. If a target appears,
-ceases moving, disappears, or changes identity across a scene boundary, provide its
+disappears, or changes identity across a scene boundary, provide its
 inclusive start_frame/end_frame scope; never carry an earlier target into unrelated space.
+
+PERSISTENT MUTABLE ASSETS: also select visually identified physical objects or parts
+whose movement, deformation, melting, consumption or replacement is explicitly requested
+in the full screenplay, or which are already recorded in confirmed_mask_assets. Use
+global object memory to recognize the same asset across views. The screenplay supplies
+intentions, not proof that a future change has happened. A future unspecified book is
+only a candidate: defer segmentation until the footage identifies which book is involved;
+never mask all similar objects or guess an unseen target. Bind confirmed targets to an
+original sampled frame and the SAM queries that locate them. Reuse existing asset IDs.
+Keep confirmed assets masked throughout their visible intervals, including stationary
+periods before and after movement. Reacquire them on return; occlusion or absence retains
+their registration without masking the occluder or an unrelated object. Mask the mutable
+part precisely (for example, bowl contents), preserving stationary supporting surfaces.
+For mutable contents, include all visible contents and their changed forms; a container
+mask alone may leave its interior unmasked. Use clear representative anchors on both
+sides of substantial appearance/view changes, with separate queries for the same asset
+when needed. Select anchors where the target is exposed rather than hidden by a hand
+or utensil. Boxes must enclose the complete target in the chosen anchor; use precise
+positive points when a small part has ambiguous class or container boundaries.
+Register newly identified mutable targets, including moved props that subsequently stop.
+Static furniture in object memory is not automatically a mutable asset. Do not register
+unresolved screenplay candidates. Describe target identity and the reason for exclusion
+separately from its observed state; do not assert a planned change already occurred.
 '''
 
 ALIGNMENT_ERRORS = (
@@ -33,6 +57,52 @@ ALIGNMENT_ERRORS = (
     'Alignment residual too high',
     'Degenerate alignment',
 )
+
+
+def asset_context(store, world):
+    story_path = store.root/'_internal/story.json'
+    screenplay = ''
+    if story_path.exists():
+        story = read_json(story_path)
+        screenplay = store.asset(story['script_artifact_id']).read_text(encoding='utf-8')
+    return {
+        'screenplay_intentions': screenplay,
+        'objects': {key: value.model_dump() for key, value in getattr(world, 'objects', {}).items()},
+        'confirmed_mask_assets': {key: value.model_dump() for key, value in getattr(world, 'mask_assets', {}).items()},
+    }
+
+
+def confirmed_assets(value, raw_prompts, rows, world):
+    """Ground persistent registrations in current frames and valid SAM query scopes."""
+    if not isinstance(value, list):
+        raise ValueError('mask_assets must be a list')
+    frames = {row['index']: world.frames[row['id']] for row in rows}
+    assets = {}
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {'asset_id', 'description', 'reason', 'frame_index', 'prompt_indices'}:
+            raise ValueError('Each mask asset needs asset_id, description, reason, frame_index and prompt_indices')
+        index = item['frame_index']
+        if type(index) is not int or index not in frames:
+            raise ValueError('Mask asset frame_index must identify an original sampled frame')
+        queries = item['prompt_indices']
+        if not isinstance(queries, list) or not queries:
+            raise ValueError('Mask asset needs at least one prompt index')
+        covered = False
+        for query in queries:
+            if type(query) is not int or not 0 <= query < len(raw_prompts):
+                raise ValueError('Mask asset prompt index is outside prompts')
+            prompt = normalize_prompts([raw_prompts[query]], rows, [])[0]
+            covered |= prompt.get('start_frame', rows[0]['index']) <= index <= prompt.get('end_frame', rows[-1]['index'])
+        if not covered:
+            raise ValueError('Mask asset evidence frame must lie in its SAM query scope')
+        frame = frames[index]
+        asset = MaskAsset(asset_id=item['asset_id'], description=item['description'], reason=item['reason'],
+                          last_visible_frame_id=frame.id,
+                          evidence=[Evidence(artifact_id=frame.artifact_id, frame_index=index, reason=item['description'])])
+        if asset.asset_id in assets:
+            raise ValueError('Duplicate mask asset ID')
+        assets[asset.asset_id] = asset
+    return assets
 
 
 def normalize_prompts(value, rows, defaults):
@@ -129,8 +199,11 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
     path = sample_root/'segmentation_recovery.json'
     identity = {'policy_version': POLICY_VERSION, 'samples': digest(sample_root/'manifest.json')}
     state = read_json(path) if path.exists() else {'identity': identity, 'used': 0, 'prompts': None, 'failures': []}
-    if state['identity'] != identity:
+    if state['identity'].get('samples') != identity['samples'] or state['identity'].get('policy_version') not in (2, POLICY_VERSION):
         raise ValueError('Segmentation recovery belongs to different samples or policy')
+    # Resume saved motion-only work as recorded. Fresh plans receive asset context.
+    if 'asset_context' not in state:
+        state['asset_context'] = asset_context(store, world)
     if state.get('cannot_repair'):
         raise RuntimeError('Brain cannot repair segmentation: '+state['cannot_repair'])
     budget = cfg['sam3'].get('max_recovery_rounds', 2)
@@ -146,13 +219,18 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
             if state['prompts'] is None:
                 feedback = state['failures'][-1] if state['failures'] else None
                 images = sheets + [Path(p) for p in (feedback or {}).get('images', [])]
-                request = (MOTION_POLICY + '\nReturn JSON {"prompts":[{"text":"person","frame_index":0}],"rationale":"..."}. '
-                    'Use only original sampled indices. Optional start_frame/end_frame limit each query to its observed active interval. '
+                request = (MOTION_POLICY + '\nReturn JSON {"prompts":[{"text":"person","frame_index":0}],'
+                    '"mask_assets":[{"asset_id":"stable_id","description":"identified object or part",'
+                    '"reason":"observed motion or requested future change","frame_index":0,"prompt_indices":[0]}],"rationale":"..."}. '
+                    'mask_assets contains only confirmed visible mutable assets; use [] when none can be identified. '
+                    'prompt_indices are zero-based indices into your prompts array. '
+                    'Use only original sampled indices. Optional start_frame/end_frame cover each target visibility interval; persistent assets stay masked while stationary. '
                     'Use EITHER text (optionally with ONE normalized bounding_boxes:[[x,y,width,height]], bounding_box_labels:[1]), OR normalized points:[[x,y]], point_labels:[1], obj_id:0 WITHOUT text or boxes. '
                     'No other prompt fields. Empty prompts are allowed when no qualifying objects are observed. '
                     'Do not change geometry thresholds, video, story, or approval. If feedback shows masks were already correct, '
                     'return {"cannot_repair":"reason"} rather than inventing a mask change.\nSamples: '+json.dumps([r['index'] for r in rows])+
-                    '\nUser action (not observed truth): '+instruction+'\nCorrection feedback: '+json.dumps(feedback))
+                    '\nUser action (not observed truth): '+instruction+
+                    '\nGlobal asset context: '+json.dumps(state['asset_context'])+'\nCorrection feedback: '+json.dumps(feedback))
                 with codex(cfg) as brain:
                     text, _ = brain.ask(request, images, review_dir)
                 if text.startswith('```'):
@@ -165,9 +243,11 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
                     atomic_json(path, state)
                     raise RuntimeError('Brain cannot repair segmentation: '+state['cannot_repair'])
                 prompts = normalize_prompts(answer.get('prompts'), rows, cfg['sam3']['default_concepts'])
+                assets = confirmed_assets(answer.get('mask_assets', []), answer['prompts'], rows, world)
                 if feedback and prompts == feedback.get('prompts'):
                     raise ValueError('Unchanged segmentation plan cannot repair the preceding failure')
                 state['prompts'] = prompts
+                state['mask_assets'] = {key: value.model_dump() for key, value in assets.items()}
                 atomic_json(path, state)
             prompts = normalize_prompts(state['prompts'], rows, cfg['sam3']['default_concepts'])
         except ValueError as exc:
@@ -203,7 +283,7 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
             stats, overlays = diagnostics(rows, masks, sample_root/f'segmentation_failure_{revision:03d}')
             failure = {'kind': 'alignment', 'error': str(exc), 'prompts': prompts,
                        'masks': str(masks), 'coverage': stats, 'images': [str(p) for p in overlays],
-                       'instruction': 'Inspect original RGB and per-track masks. Correct only actual motion exclusions or their temporal scope. Alignment failure alone does not prove a mask error.'}
+                       'instruction': 'Inspect original RGB and per-track masks. Correct only motion or confirmed mutable-asset exclusions and their visibility scopes. Alignment failure alone does not prove a mask error.'}
             state['failures'].append(failure)
             state.update(used=revision+1, prompts=None)
             atomic_json(path, state)
@@ -217,4 +297,6 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
             instances.append({'artifact_id': sha, 'object': p.parent.name, 'frame_index': int(p.stem)})
         state['completed'] = True
         atomic_json(path, state)
+        for key, value in state.get('mask_assets', {}).items():
+            world.mask_assets[key] = MaskAsset.model_validate(value)
         return prompts, masks, instances

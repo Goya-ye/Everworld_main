@@ -77,6 +77,13 @@ class Transition(Record):
     traversed: bool = False
     evidence: list[Evidence] = Field(min_length=1)
 
+class MaskAsset(Record):
+    asset_id: str = Field(pattern=r'^[A-Za-z0-9_-]+$')
+    description: str = Field(min_length=1, description='Visually identified physical object or part to keep excluded from static geometry.')
+    reason: str = Field(min_length=1, description='Observed motion or explicitly requested future physical change; future changes remain intentions.')
+    last_visible_frame_id: str
+    evidence: list[Evidence] = Field(min_length=1)
+
 class World(Record):
     version: int = 0
     accepted_cut_ids: list[str] = Field(default_factory=list)
@@ -84,6 +91,7 @@ class World(Record):
     transitions: dict[str, Transition] = Field(default_factory=dict)
     frames: dict[str, FrameRecord] = Field(default_factory=dict)
     objects: dict[str, DynamicState] = Field(default_factory=dict)
+    mask_assets: dict[str, MaskAsset] = Field(default_factory=dict)
     character_artifact_id: str
     character_evidence: list[Evidence] = Field(default_factory=list)
     current_frame_id: str | None = None
