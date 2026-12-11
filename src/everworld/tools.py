@@ -37,7 +37,7 @@ CATALOG={
  'inspect':{'description':'Inspect full-resolution evidence images together with existing registered-frame spatial evidence; no separate localization is needed for an already localized frame.','arguments':{'artifact_ids':'list of SHA256'}},
  'localize_frames':{'description':'Localize an already registered reconstruction sample against nearby RGB-D if necessary; does not extract additional full-video frames.','arguments':{'frame_ids':'list of frame IDs'}},
  'connections':{'description':'Find observed scene connection path.','arguments':{'from_scene':'id','to_scene':'id'}},
- 'plan_route':{'description':'Choose mandatory camera anchors separately from core evidence: projection_sources need not all be visited. Jointly reconstruct cores plus temporal neighbors, then render the complete chosen route. Returns source poses/coverage for target and route review; reuse the same cores when simplifying unnecessary camera detours without another reconstruction.','arguments':RoutePlan.model_json_schema()},
+ 'plan_route':{'description':'Choose mandatory camera anchors separately from core evidence: projection_sources need not all be visited. Optionally add geometry_sources for complementary environment views used only in reconstruction. Jointly reconstruct both groups plus their temporal neighbors, then render the complete chosen route. Returns source poses/coverage for target and route review; reuse unchanged reconstruction inputs when simplifying camera detours.','arguments':RoutePlan.model_json_schema()},
  'project_view':{'description':'Render current route-local joint geometry at an observed source camera; before planning, latest-local preview is preliminary only.','arguments':{'frame_id':'id','scene_ids':'list','transition_ids':'list'}},
  'locate_object':{'description':'Backproject observed object pixels with cached RGB-D; returns estimated world endpoints and confidence, not ground truth.','arguments':{'frame_id':'id','pixels':'list of original-image XY coordinates'}},
  'spatial_hints':{'description':'Project an object center or endpoints into a target historical view for explicit edit instructions.','arguments':{'frame_id':'id','world_points':'list of XYZ'}},
@@ -99,7 +99,7 @@ class DomainTools:
         return points,colors
     def _geometry_frame(self,fid):
         if self.route_geometry and fid not in self.route_geometry['frames']:
-            raise ValueError('Frame is outside current joint geometry; include its observed RGB in projection_sources and replan before spatial queries: '+fid)
+            raise ValueError('Frame is outside current joint geometry; include its observed RGB in projection_sources, or geometry_sources for geometry-only coverage, and replan before spatial queries: '+fid)
         return local_frame(self.world,self.route_geometry,fid)
 
     def call(self,name,args,evidence):
@@ -215,6 +215,8 @@ class DomainTools:
         # cameras belonging to the very cloud we are about to render.
         route_world=self.world
         joint=self.phase=='prepare' and joint_enabled(self.cfg)
+        if plan.geometry_sources and not joint:
+            raise ValueError('geometry_sources requires joint route reconstruction during preparation')
         if joint:
             self.route_geometry=joint_geometry(self.cfg,self.store,self.world,plan,self.directory)
             frame_ids=list(self.route_geometry['frames'])

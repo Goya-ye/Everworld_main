@@ -31,7 +31,7 @@ def service_spec(cfg, operation):
             ('vggt_load_mode', 'meta_mmap'), ('rgbd_compression_level', 1),
             ('model_worker_timeout_seconds', 900), ('model_worker_idle_seconds', 600))}}
     if operation == 'vggt':
-        minimal['geometry'] = {'projection_max_frames': cfg['geometry'].get('projection_max_frames',64)}
+        minimal['geometry'] = {'projection_max_frames': cfg['geometry'].get('projection_max_frames',72)}
     checkpoint = Path(cfg[operation]['checkpoint'])
     if not checkpoint.is_absolute(): checkpoint = Path(cfg['_root']) / checkpoint
     stat = checkpoint.stat()

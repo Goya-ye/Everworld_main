@@ -244,7 +244,7 @@ def validate_core_selection(world, refs, route, selection, budget, sources):
         if r.kind not in ('environment','destination','transition'):continue
         source=sources.get(r.artifact_id)
         if not source or source['artifact_id'] not in core_rgb:
-            raise ValueError('Wan scene RGB must come from unified core evidence; neighbors are geometry-only. Promote needed views to projection_sources and replan first.')
+            raise ValueError('Wan scene RGB must come from unified core evidence; geometry_sources and neighbors are geometry-only. Promote needed views to projection_sources and replan first.')
     for fid in cores:
         rows=[c for c in selection.coverage if fid in c.frame_ids]
         if not rows:raise ValueError('Every unified core frame needs an upload/omission decision: '+fid)

@@ -19,23 +19,27 @@ def enabled(cfg):
 
 
 def select_sources(world, plan, cfg):
-    """All authored cores survive; neighbors share cut/scene and use a bounded time radius."""
+    """Keep cores and complementary views; expand both with bounded same-cut/scene neighbors."""
     if not plan.projection_sources:
         raise ValueError('plan_route requires projection_sources: observed anchors, target-identifying RGB and necessary connections, with region/state reasons')
     cores=[s.frame_id for s in plan.projection_sources]
     if len(cores)!=len(set(cores)):
         raise ValueError('projection_sources contains duplicate frames')
+    supplements=[s.frame_id for s in plan.geometry_sources]
+    if len(supplements)!=len(set(supplements)) or set(supplements)&set(cores):
+        raise ValueError('geometry_sources must contain unique frames distinct from projection_sources')
     if not set(plan.anchor_frame_ids)<=set(cores):
         raise ValueError('projection_sources must include EVERY route anchor, starting with the current tail')
     start=world.current_frame_id
     if start not in cores or not world.frames[start].pose or not world.frames[start].rgbd_path:
         raise ValueError('Joint route geometry requires the localized actual current tail')
     cores=[start]+[f for f in cores if f!=start]
+    seeds=cores+supplements
     scope=set(plan.scene_ids)
     transition_frames=set()
     for tid in plan.transition_ids:
         transition_frames.update(world.transitions[tid].frame_ids)
-    for fid in cores:
+    for fid in seeds:
         if fid not in world.frames:
             raise ValueError('Unknown projection source frame: '+fid)
         f=world.frames[fid]
@@ -45,25 +49,27 @@ def select_sources(world, plan, cfg):
             raise ValueError('Projection source is outside the planned scenes/transitions: '+fid)
         if not f.mask_artifact_id:
             raise ValueError('Projection source needs an existing dynamic mask: '+fid)
-    limit=cfg['geometry'].get('projection_max_frames',64)
+    limit=cfg['geometry'].get('projection_max_frames',72)
     if len(cores)>limit:
         raise ValueError(f'{len(cores)} essential projection sources exceed joint reconstruction budget {limit}; choose nonredundant sources without dropping required anchors/connections')
+    if len(seeds)>limit:
+        raise ValueError(f'{len(seeds)} core and geometry sources exceed joint reconstruction budget {limit}; reduce redundant geometry_sources while retaining required cores')
     radius=cfg['geometry'].get('projection_neighbor_seconds',3.0)
     cut_order={cut:i for i,cut in enumerate(world.accepted_cut_ids)}
     def chronological(fid):
         f=world.frames[fid]
         return (cut_order[f.cut_id],f.timestamp,f.index,fid)
     candidates={}
-    for fid in cores:
+    for fid in seeds:
         center=world.frames[fid]
-        rows=[f.id for f in world.frames.values() if f.id not in cores and f.cut_id==center.cut_id
+        rows=[f.id for f in world.frames.values() if f.id not in seeds and f.cut_id==center.cut_id
               and f.scene_id==center.scene_id and f.mask_artifact_id
               and abs(f.timestamp-center.timestamp)<=radius]
         candidates[fid]=sorted(rows,key=chronological)
     # Keep every eligible observation unless the combined budget is exceeded.
     # Thin the deduplicated chronological union, never allocate by core order.
     union=sorted({fid for rows in candidates.values() for fid in rows},key=chronological)
-    budget=limit-len(cores)
+    budget=limit-len(seeds)
     if len(union)<=budget:
         retained=union
     elif budget==0:
@@ -73,13 +79,14 @@ def select_sources(world, plan, cfg):
     else:
         retained=[union[i] for i in np.linspace(0,len(union)-1,budget,dtype=int)]
     kept=set(retained)
-    selected=list(cores)+retained
+    selected=seeds+retained
     # A shared neighbor can appear under multiple cores, but reconstructs once.
     neighbors={fid:[other for other in rows if other in kept] for fid,rows in candidates.items()}
     return selected, {'core_sources':[s.model_dump() for s in plan.projection_sources],
+        'geometry_sources':[s.model_dump() for s in plan.geometry_sources],
         'neighbors':neighbors,'neighbor_candidates':candidates,'selected_frame_ids':selected,
         'source_budget':limit,'neighbor_radius_seconds':radius,
-        'selection_policy':'all_window_neighbors_v1',
+        'selection_policy':'cores_and_geometry_views_v2',
         'candidate_neighbor_count':len(union),
         'dropped_neighbor_ids':[fid for fid in union if fid not in kept],
         'note':'Original observed RGB and saved dynamic masks only. Older region eligibility is an authored state decision, not inferred from recency alone.'}
@@ -243,10 +250,13 @@ def validate_route_review(cfg,directory,refs,review=None,*,world=None,provenance
     geometry=read_json(current)
     route_path=directory/'route.json'
     if route_path.exists():
-        planned=read_json(route_path).get('projection_sources',[])
+        route=read_json(route_path)
+        planned=route.get('projection_sources',[])
         built=geometry['selection']['core_sources']
         if planned!=built:
             raise ValueError('Unified core evidence changed after reconstruction; replan and inspect the new projection before preparation')
+        if route.get('geometry_sources',[])!=geometry['selection'].get('geometry_sources',[]):
+            raise ValueError('Supplementary geometry sources changed after reconstruction; replan and inspect the new projection before preparation')
     if geometry['spec']['vggt']!=cfg['vggt']:raise ValueError('Route geometry configuration changed; replan before preparation')
     if review is None:
         p=directory/'route_review.json'

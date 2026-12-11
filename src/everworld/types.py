@@ -107,6 +107,11 @@ class ProjectionSource(Record):
     reason: str = Field(min_length=1, description='Unified core evidence: geometry/region and appearance this observed RGB contributes along the full action-centered camera route. Core RGB is a Wan candidate by default.')
     state_reason: str = Field(min_length=1, description='Per-region reliability, not whole-cut recency: identify clear static-layout evidence, occluded/unknown areas and actual object changes. Explain why older unchanged evidence remains valid and flag unexplained newer drift; do not treat masks or generated repairs as observed geometry.')
 
+class GeometrySource(Record):
+    frame_id: str
+    reason: str = Field(min_length=1, description='Complementary environment angle or surface this accepted original adds to reconstruction, with sufficient visual overlap for joint alignment.')
+    state_reason: str = Field(min_length=1, description='Why this region remains compatible with the current static layout across visits; retain saved dynamic masks and exclude contradictory layout evidence.')
+
 class RGBGuidedPassage(Record):
     transition_id: str = Field(min_length=1, description='Actual recorded connection on this route, even if not previously traversed. RGB proves its visible opening/approach, not precise 3D geometry.')
     frame_ids: list[str] = Field(min_length=1, description='Inspected ORIGINAL accepted connection frames in the unified core set; not invented or edited geometry.')
@@ -140,6 +145,7 @@ class RoutePlan(Record):
     target_scene_description: str | None = None
     timeline: list[RouteTiming] = Field(default_factory=list, description='Full new-content timeline from0 to requested duration; visit every pose in waypoint_order (natural index order if empty), including stationary stages. A complete timeline is required before route rendering.')
     projection_sources: list[ProjectionSource] = Field(default_factory=list, description='Unified core evidence for BOTH geometry and Wan RGB: includes every route anchor plus target-identifying RGB and needed connection/context views. Inclusion here does NOT make a camera waypoint; only anchor_frame_ids imposes historical camera visits. Core images default to upload after state edits; explicit justified omissions only. Automatically added temporal neighbors are geometry-only. Separate reconstruction and Wan budgets.')
+    geometry_sources: list[GeometrySource] = Field(default_factory=list, description='Optional geometry-only complementary environment views from accepted cuts in the planned scenes/connections, distinct from projection_sources. These originals and their same-cut/scene temporal neighbors join reconstruction under the shared frame budget. They are not core frames, route anchors or Wan RGB candidates; promote a view to projection_sources if needed for those roles. Requires joint route reconstruction.')
 
 class EditRequest(Record):
     target_artifact_id: str

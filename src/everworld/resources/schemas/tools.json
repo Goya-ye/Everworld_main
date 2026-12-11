@@ -193,7 +193,7 @@
     }
   },
   "plan_route": {
-    "description": "Choose mandatory camera anchors separately from core evidence: projection_sources need not all be visited. Jointly reconstruct cores plus temporal neighbors, then render the complete chosen route. Returns source poses/coverage for target and route review; reuse the same cores when simplifying unnecessary camera detours without another reconstruction.",
+    "description": "Choose mandatory camera anchors separately from core evidence: projection_sources need not all be visited. Optionally add geometry_sources for complementary environment views used only in reconstruction. Jointly reconstruct both groups plus their temporal neighbors, then render the complete chosen route. Returns source poses/coverage for target and route review; reuse unchanged reconstruction inputs when simplifying camera detours.",
     "arguments": {
       "$defs": {
         "Evidence": {
@@ -257,6 +257,39 @@
             "reason"
           ],
           "title": "Evidence",
+          "type": "object"
+        },
+        "GeometrySource": {
+          "additionalProperties": false,
+          "properties": {
+            "schema_version": {
+              "default": 1,
+              "title": "Schema Version",
+              "type": "integer"
+            },
+            "frame_id": {
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Complementary environment angle or surface this accepted original adds to reconstruction, with sufficient visual overlap for joint alignment.",
+              "minLength": 1,
+              "title": "Reason",
+              "type": "string"
+            },
+            "state_reason": {
+              "description": "Why this region remains compatible with the current static layout across visits; retain saved dynamic masks and exclude contradictory layout evidence.",
+              "minLength": 1,
+              "title": "State Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frame_id",
+            "reason",
+            "state_reason"
+          ],
+          "title": "GeometrySource",
           "type": "object"
         },
         "Pose": {
@@ -503,6 +536,14 @@
             "$ref": "#/$defs/ProjectionSource"
           },
           "title": "Projection Sources",
+          "type": "array"
+        },
+        "geometry_sources": {
+          "description": "Optional geometry-only complementary environment views from accepted cuts in the planned scenes/connections, distinct from projection_sources. These originals and their same-cut/scene temporal neighbors join reconstruction under the shared frame budget. They are not core frames, route anchors or Wan RGB candidates; promote a view to projection_sources if needed for those roles. Requires joint route reconstruction.",
+          "items": {
+            "$ref": "#/$defs/GeometrySource"
+          },
+          "title": "Geometry Sources",
           "type": "array"
         }
       },

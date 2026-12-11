@@ -52,7 +52,7 @@ vggt:
   depth_edge_rtol: 0.10
 geometry:
   joint_route_reconstruction: true
-  projection_max_frames: 64  # Combined cores + neighbors; ingestion keeps vggt.max_frames.
+  projection_max_frames: 72  # Cores + geometry-only views + neighbors; ingestion keeps vggt.max_frames.
   projection_neighbor_seconds: 3.0
   sample_fps: 4
   max_translation_speed: 0.5

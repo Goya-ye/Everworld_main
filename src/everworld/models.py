@@ -119,7 +119,7 @@ def reconstruct(cfg,paths,mask_dir,output,model_cache=None,route_reconstruction=
     mark('imports')
     ckpt=resolve(cfg,cfg['vggt']['checkpoint'])
     if not ckpt.is_file():raise FileNotFoundError(f'VGGT-Omega checkpoint missing: {ckpt}')
-    limit=cfg['geometry'].get('projection_max_frames',64) if route_reconstruction else cfg['vggt']['max_frames']
+    limit=cfg['geometry'].get('projection_max_frames',72) if route_reconstruction else cfg['vggt']['max_frames']
     if len(paths)>limit:raise ValueError('Too many reconstruction frames for the configured route/ingestion budget')
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     reused=model_cache is not None and 'model' in model_cache
