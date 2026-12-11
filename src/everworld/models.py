@@ -27,7 +27,7 @@ def record_segmentation(frame_index,outputs,paths,output,union,objects,prompt_in
     combined=np.any(masks,axis=0).squeeze()
     union[frame_index]=union.get(frame_index,np.zeros_like(combined))|combined
 
-def segment(cfg,frames_dir,prompts,output,model_cache=None):
+def segment(cfg,frames_dir,prompts,output,model_cache=None,force_tracker_propagation=False):
     import time
     started=time.perf_counter()
     import torch
@@ -61,8 +61,10 @@ def segment(cfg,frames_dir,prompts,output,model_cache=None):
                 for field in ['text','points','point_labels','obj_id','bounding_boxes','bounding_box_labels']:
                     if field in prompt:req[field]=prompt[field]
                 first=predictor.handle_request(req)
-                stream=predictor.handle_stream_request({'type':'propagate_in_video','session_id':session,'propagation_direction':'both',
-                    'start_frame_index':prompt.get('frame_index',0)})
+                propagation={'type':'propagate_in_video','session_id':session,'propagation_direction':'both',
+                    'start_frame_index':prompt.get('frame_index',0)}
+                if force_tracker_propagation:propagation['force_tracker_propagation']=True
+                stream=predictor.handle_stream_request(propagation)
                 import itertools
                 for item in itertools.chain([first],stream):
                     if prompt.get('start_frame_index',0)<=item['frame_index']<=prompt.get('end_frame_index',len(paths)-1):

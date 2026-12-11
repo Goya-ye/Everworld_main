@@ -6,11 +6,12 @@ import cv2
 import numpy as np
 
 from .media import contact_sheet
+from .mask_completion import complete_masks
 from .sampling import map_sam_prompts, segmentation_directory
 from .store import atomic_json, digest, read_json
 from .types import Evidence, MaskAsset
 
-POLICY_VERSION = 3
+POLICY_VERSION = 4
 MOTION_POLICY = '''Select people, animals, and physical objects or parts that actually move,
 rotate, articulate, or deform relative to the surrounding scene in the observed footage.
 Camera motion is not object motion. Being mentioned, touched, sat on, or used as a support
@@ -208,7 +209,7 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
     path = sample_root/'segmentation_recovery.json'
     identity = {'policy_version': POLICY_VERSION, 'samples': digest(sample_root/'manifest.json')}
     state = read_json(path) if path.exists() else {'identity': identity, 'used': 0, 'prompts': None, 'failures': []}
-    if state['identity'].get('samples') != identity['samples'] or state['identity'].get('policy_version') not in (2, POLICY_VERSION):
+    if state['identity'].get('samples') != identity['samples'] or state['identity'].get('policy_version') not in (2, 3, POLICY_VERSION):
         raise ValueError('Segmentation recovery belongs to different samples or policy')
     # Resume saved motion-only work as recorded. Fresh plans receive asset context.
     if 'asset_context' not in state:
@@ -257,6 +258,12 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
                     raise ValueError('Unchanged segmentation plan cannot repair the preceding failure')
                 state['prompts'] = prompts
                 state['mask_assets'] = {key: value.model_dump() for key, value in assets.items()}
+                # Persist bindings after normalization, which can deduplicate queries.
+                state['mask_queries'] = {item['asset_id']: {
+                    'description': item['description'], 'reason': item['reason'],
+                    'prompt_indices': sorted({prompts.index(normalize_prompts(
+                        [answer['prompts'][i]], rows, [])[0]) for i in item['prompt_indices']})}
+                    for item in answer.get('mask_assets', [])}
                 atomic_json(path, state)
             prompts = normalize_prompts(state['prompts'], rows, cfg['sam3']['default_concepts'])
         except ValueError as exc:
@@ -282,6 +289,12 @@ def ingest(harness, rows, sample_root, attempt, world, instruction, sheets, *,
                         masks.rename(segmentation/f'interrupted_masks_{n:03d}')
                     worker(cfg, 'sam3', {'frames_dir': str(sample_root/'frames'),
                            'prompts': sam_prompts, 'output': str(masks)}, segmentation)
+                # Legacy checkpoints retain their recorded masks. Fresh plans review
+                # actual asset coverage before any geometry consumes the mask set.
+                masks = complete_masks(cfg, rows, prompts, state.get('mask_queries', {}),
+                                       masks, segmentation/'completion', codex=codex, worker=worker)
+                if masks != segmentation/'masks':
+                    reconstruction = attempt/'reconstruction'/('segmentation_'+segmentation.name+'_'+digest(masks/'manifest.json')[:16])
                 for row in rows:
                     frame = world.frames[row['id']]
                     frame.mask_artifact_id = store.put(masks/f'{row["index"]:08d}.png', 'dynamic_mask', [frame.artifact_id])
