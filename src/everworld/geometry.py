@@ -11,7 +11,7 @@ def unproject(depth,K,c2w):
     camera=(xy@np.linalg.inv(K).T)*depth[...,None]
     return camera@c2w[:3,:3].T+c2w[:3,3]
 
-def valid_depth(depth,conf,dynamic,percentile=20,edge_rtol=.03):
+def valid_depth(depth,conf,dynamic,percentile=10,edge_rtol=.03):
     base=np.isfinite(depth)&(depth>0)&np.isfinite(conf)&(~dynamic.astype(bool))
     hi=cv2.dilate(depth.astype('float32'),np.ones((3,3),np.uint8))
     lo=cv2.erode(depth.astype('float32'),np.ones((3,3),np.uint8))
@@ -172,12 +172,18 @@ def validate_route_timeline(plan,output_duration):
         raise ValueError('timeline must visit EVERY anchor and explore pose in order; repeated indices are holds, not skipped route sections')
     return t,ids
 
+def motion_time_bounds(distance,angle,cfg):
+    """Default smoothstep pace and the hard minimum after bounded speedup."""
+    nominal=max(1.5*distance/cfg['max_translation_speed'],
+                1.5*angle/cfg['max_rotation_deg_per_second'])
+    return nominal,nominal/cfg.get('max_speed_multiplier',1.0)
+
 def timed_route_trajectory(world,plan,cfg,output_duration,projection_budget):
     """Sample the COMPLETE authored timeline, uniformly compressed to the input budget.
 
     Endpoints and every timed key pose are retained. Key times are rounded to the
     nearest encoded frame (<=half a reference-frame error); no route tail is cut.
-    Speed limits apply to output time, not the deliberately compressed reference.
+    Bounded speedup applies to output time, not the compressed reference.
     """
     poses,Ks=route_waypoints(world,plan)
     timeline=plan.timeline
@@ -188,10 +194,11 @@ def timed_route_trajectory(world,plan,cfg,output_duration,projection_budget):
     for index,(left,right,dt) in enumerate(zip(ids[:-1],ids[1:],np.diff(t))):
         p0,p1=poses[left],poses[right]
         angle=np.rad2deg((Rotation.from_matrix(p0[:3,:3]).inv()*Rotation.from_matrix(p1[:3,:3])).magnitude())
-        minimum=max(1.5*np.linalg.norm(p1[:3,3]-p0[:3,3])/cfg['max_translation_speed'],
-                    1.5*angle/cfg['max_rotation_deg_per_second'])
+        nominal,minimum=motion_time_bounds(np.linalg.norm(p1[:3,3]-p0[:3,3]),angle,cfg)
         segments.append({'timeline_index':index,'from_pose_index':left,'to_pose_index':right,
                          'allocated_seconds':float(dt),'minimum_motion_seconds':float(minimum),
+                         'default_motion_seconds':float(nominal),
+                         'required_speed_multiplier':float(nominal/dt),
                          'violates_speed':bool(dt+1e-6<minimum)})
         if dt+1e-6<minimum:
             violations.append(f'timeline segment {left}->{right} needs at least{minimum:.3f}s in OUTPUT time, got{dt:.3f}s')
@@ -202,14 +209,17 @@ def timed_route_trajectory(world,plan,cfg,output_duration,projection_budget):
                          '\nRevise all listed segments together; redistribute movement/hold times without truncating the route. '
                          'The planner must author the revised timeline; no times have been changed automatically.',
                          {'code':'route_timing_speed','segments':segments,
+                          'speed_multiplier_limit':cfg.get('max_speed_multiplier',1.0),
+                          'default_motion_total_seconds':sum(s['default_motion_seconds'] for s in segments),
                           'output_duration':float(output_duration),'minimum_motion_total_seconds':float(minimum_total),
                           'motion_fits_duration':bool(minimum_total<=output_duration+1e-6),
                           'remaining_seconds_after_minimum_motion':float(output_duration-minimum_total),
                           'preferred_change':'timeline' if minimum_total<=output_duration+1e-6 else 'route_feasibility',
-                          'instruction':'If motion fits, first redistribute timeline times while retaining enough time for story actions. '
+                          'instruction':'Minimum motion already includes the permitted bounded speedup; default motion is a pacing reference, not a hard minimum. '
+                          'If motion fits, first redistribute timeline times while retaining enough time for story actions. '
                           'Keep valid anchors, endpoint, projection_sources and edits unless separate evidence requires a change. '
                           'If minimum motion alone exceeds duration, retiming cannot fix it: inspect unnecessary planned detours '
-                          'without dropping required historical anchors or changing requested duration. '
+                          'without dropping required historical anchors, splitting the journey or changing requested duration. '
                           'Submit a complete corrected plan_route; unchanged joint sources reuse the reconstruction cache. '
                           'Do not repeat retrieval/localization/editing merely because timing failed. All validators still apply.'})
     fps=cfg['render_fps']
@@ -232,6 +242,7 @@ def timed_route_trajectory(world,plan,cfg,output_duration,projection_budget):
     anchors=[int(key_indices[ids.index(i)]) for i in range(len(poses))]
     seconds=count/fps
     timing={'output_duration':float(output_duration),'projection_duration':seconds,'fps':fps,'frames':count,
+            'speed_multiplier_limit':cfg.get('max_speed_multiplier',1.0),'motion_segments':segments,
             'output_seconds_per_projection_second':float(output_duration/seconds),
             'keyframe_output_times':t.tolist(),'keyframe_indices':key_indices.tolist(),
             'keyframe_projection_times':(key_indices/fps).tolist(),'keyframe_pose_indices':ids,

@@ -48,7 +48,7 @@ vggt:
   checkpoint: models/vggt-omega/vggt_omega_1b_512.pt
   resolution: 512
   max_frames: 12
-  confidence_percentile: 20
+  confidence_percentile: 10
   depth_edge_rtol: 0.10
 geometry:
   joint_route_reconstruction: true
@@ -57,6 +57,7 @@ geometry:
   sample_fps: 4
   max_translation_speed: 0.5
   max_rotation_deg_per_second: 25
+  max_speed_multiplier: 1.25  # Bounded speedup above the default translation/rotation pace.
   render_backend: auto
   render_cuda_min_points: 20000
   render_fps: 24

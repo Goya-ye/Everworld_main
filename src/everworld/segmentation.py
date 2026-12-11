@@ -36,7 +36,16 @@ only a candidate: defer segmentation until the footage identifies which book is 
 never mask all similar objects or guess an unseen target. Bind confirmed targets to an
 original sampled frame and the SAM queries that locate them. Reuse existing asset IDs.
 Keep confirmed assets masked throughout their visible intervals, including stationary
-periods before and after movement. Reacquire them on return; occlusion or absence retains
+periods before and after movement. A clear localization anchor is NOT the first visible
+frame: after identifying the asset, inspect earlier and later samples for the same object,
+including distant, partly occluded or edge-only appearances. Within a continuous scene,
+allow bidirectional tracking from clear anchors across the full potentially visible
+interval; omit optional scope limits when no evidenced scene or identity boundary needs
+them. Before setting start_frame/end_frame, inspect the adjacent samples outside each
+boundary and extend the scope while any identifiable part remains visible. Do not start
+the scope at first clear recognition, first contact or first movement. Preserve genuine
+scene/identity boundaries rather than extending a class query onto unrelated lookalikes.
+Reacquire them on return; occlusion or absence retains
 their registration without masking the occluder or an unrelated object. Mask the mutable
 part precisely (for example, bowl contents), preserving stationary supporting surfaces.
 For mutable contents, include all visible contents and their changed forms; a container

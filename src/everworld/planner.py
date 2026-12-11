@@ -147,8 +147,11 @@ def plan_story(harness):
     history = [{k: s.get(k) for k in ('cut_id', 'attempt', 'instruction', 'duration', 'planner_task', 'review_source', 'visual_passed')} for s in states if s['cut_id'] in world.accepted_cut_ids]
     for task in history:task['retained_interval']=intervals.get(task['cut_id'],{'start_frame':0,'start_seconds':0.0})
     settings = cfg.get('planner', {})
+    motion_budget = {k: cfg['geometry'][k] for k in ('max_translation_speed', 'max_rotation_deg_per_second')}
+    motion_budget['max_speed_multiplier'] = cfg['geometry'].get('max_speed_multiplier', 1.0)
     identity = {'script': manifest['script_artifact_id'], 'world': world.model_dump(), 'accepted_tasks': history,
-                'rules': rules, 'settings': settings, 'brain': cfg['brain'], 'schema': PlannerReply.model_json_schema()}
+                'rules': rules, 'settings': settings, 'motion_budget': motion_budget,
+                'brain': cfg['brain'], 'schema': PlannerReply.model_json_schema()}
     if provider(cfg) != 'wan': identity['video_settings'] = video_settings(cfg)
     key = _hash(identity)
     root = store.root/'_internal/planner'
@@ -162,7 +165,7 @@ def plan_story(harness):
     previous_path = store.root/'story_plan.json'
     context = harness._context(world)
     context.update(script=script, accepted_tasks=history, target_duration=settings.get('target_duration', 15),
-                   retained_intervals=intervals,
+                   retained_intervals=intervals, motion_budget=motion_budget,
                    completion_policy='Complete when core story outcomes are achieved in retained observations. Keep unresolved quality notes and failed review records; do not block solely to ask approval of exhausted quality retries. Block only for genuinely unachieved core outcomes or necessary prerequisites that cannot be coherently resolved.',
                    video_budget={k: video_settings(cfg)[k] for k in ('max_total_video_seconds', 'max_input_video_seconds', 'continuation_seconds')},
                    previous_plan=read_json(previous_path)['plan'] if previous_path.exists() else None,

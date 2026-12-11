@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 from .route_geometry import local_frame
+from .geometry import motion_time_bounds
 
 
 @lru_cache(maxsize=128)
@@ -51,14 +52,16 @@ def frame_evidence(world, frame_ids, geometry, settings):
                 distance = float(np.linalg.norm(b[:3, 3]-a[:3, 3]))
                 angle = float(np.rad2deg((Rotation.from_matrix(a[:3, :3]).inv()*
                                          Rotation.from_matrix(b[:3, :3])).magnitude()))
+                nominal,minimum = motion_time_bounds(distance,angle,settings)
                 row['relative_to_current_tail'] = {
                     'frame_id': start.id, 'distance_world_units': distance, 'rotation_degrees': angle,
-                    'direct_motion_min_seconds': max(1.5*distance/settings['max_translation_speed'],
-                                                     1.5*angle/settings['max_rotation_deg_per_second'])}
+                    'direct_motion_default_seconds': nominal,'direct_motion_min_seconds': minimum,
+                    'speed_multiplier_limit': settings.get('max_speed_multiplier',1.0)}
         result.append(row)
     return {'frames': result,
             'interpretation': 'Existing camera/depth evidence, not object positions or a collision verdict. '
-            'Direct-motion times are lower bounds only, not a traversable path or full route duration. '
+            'Default-motion time is a pacing reference; minimum time includes the bounded speedup. '
+            'Direct-motion estimates are not a traversable path or full route duration. '
             'Historical-world values are preliminary before joint reconstruction; never mix coordinate scopes. '
             'A valid-depth fraction does not establish depth validity at a specific object pixel. '
             'Use original RGB for geometry; edited RGB depicts intended appearance/state.'}

@@ -127,6 +127,9 @@ def validate_runtime(cfg):
         value=cfg['geometry'][key]
         if isinstance(value,bool) or not isinstance(value,(int,float)) or not 0<value<float('inf'):
             raise ValueError(f'geometry.{key} must be finite and positive')
+    multiplier=cfg['geometry'].get('max_speed_multiplier',1.0)
+    if isinstance(multiplier,bool) or not isinstance(multiplier,(int,float)) or not 1<=multiplier<float('inf'):
+        raise ValueError('geometry.max_speed_multiplier must be finite and >= 1')
     verifier = cfg['verifier']
     for key, maximum in (('max_frames', 240), ('max_state_frames', 24), ('max_rounds', 12), ('max_detail_requests', 12)):
         value = verifier[key]
