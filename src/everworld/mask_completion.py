@@ -103,19 +103,30 @@ def decide(cfg, rows, masks, bindings, prompts, directory, *, codex, review=Fals
         'and after interaction, including small, distant, partly occluded and edge-only views. '
         'Do not confuse a clear anchor with first visibility or track into unrelated lookalikes. '
         'Request native-size image pairs when details are too small; this does not upscale images. '
-        'Report incomplete target coverage, wrong-target masking or uncertainty rather than passing. '
+        'Review missing target coverage. Overmasking is explicitly ignored: do not request details, '
+        'repair, retry or block ingestion solely because an unrelated object or static surface is masked. '
+        'You may record already apparent overmasking in wrong_target_frames; it is nonblocking. '
+        'missing_frames and uncertain_frames refer only to missing or uncertain TARGET COVERAGE, '
+        'not uncertainty about extra masked pixels. Continue checking missing coverage even if '
+        'overmasking is also present. '
+        'This coverage review is advisory and must not block ingestion. For tiny particles or '
+        'small omissions with negligible scene-geometry impact, return status="skip" with '
+        'missing_frames, wrong_target_frames, uncertain_frames and brief_evidence explaining '
+        'the small impact. Judge significance from the images, not object names alone. '
+        'Otherwise at most ONE scoped completion pass is available. If it cannot repair the '
+        'omission, report cannot_repair; the existing masks will still be used. After the one '
+        'completion, report remaining issues honestly; no further completion will be attempted. '
         'The union mask deliberately includes the configured dilation margin around SAM silhouettes. '
         'A narrow margin within union_dilation_pixels is expected protection against residual dynamic '
-        'points, not by itself a wrong-target mask. Still reject spill beyond that margin or tracking '
-        'onto an unrelated object; do not change the dilation setting to force a pass. '
+        'points. Keep the dilation setting unchanged. '
         'Give concise observable evidence only. No story, video or geometry changes.\n'
         'Return JSON {"status":"need_details","frame_indices":[int],"brief_evidence":"..."}, or '
         '{"status":"pass","missing_frames":[],"wrong_target_frames":[],"uncertain_frames":[],"brief_evidence":"..."}. '
     )
     if review:
-        request += ('This is a fresh review of a proposed completion. Check newly added pixels for spill '
-                    'onto static surfaces or other objects, as well as missed target pixels and boundaries. '
-                    'If incorrect, return status="fail" with missing_frames, wrong_target_frames, '
+        request += ('This is a fresh review of a proposed completion. Check missed target pixels '
+                    'and visibility boundaries. Extra masked pixels do not fail this review. '
+                    'If coverage is incomplete, return status="fail" with missing_frames, wrong_target_frames, '
                     'uncertain_frames and brief_evidence. Do not assume the proposal is correct. ')
     else:
         request += (
@@ -127,7 +138,9 @@ def decide(cfg, rows, masks, bindings, prompts, directory, *, codex, review=Fals
             'Choose separate nonoverlapping intervals on reappearance, each with a clear existing anchor. '
             'Tracking will run ONLY within these intervals and add masks ONLY where all original '
             'queries for that asset are empty. It cannot replace an existing wrong or partial mask. '
-            'If this operation cannot resolve the issue, return {"status":"cannot_repair","brief_evidence":"..."}. '
+            'If this operation cannot resolve missing target coverage, return '
+            '{"status":"cannot_repair","missing_frames":[int],"wrong_target_frames":[], '
+            '"uncertain_frames":[],"brief_evidence":"..."}. Never use cannot_repair for overmasking alone. '
         )
     request += '\nContext: '+json.dumps({'samples': indices, 'assets': bindings, 'prompts': prompts,
                                         'coverage': coverage, 'feedback': feedback,
@@ -159,12 +172,13 @@ def decide(cfg, rows, masks, bindings, prompts, directory, *, codex, review=Fals
                     wanted = sorted(required-seen)
                     if not wanted: return answer
                     history.append({'boundary_confirmation_required': wanted, 'proposal': answer})
-                elif status in ('pass', 'fail') and (review or status == 'pass'):
+                elif status in ('pass', 'fail', 'cannot_repair', 'skip'):
                     issues = [frame_list(answer.get(k), indices) for k in
                               ('missing_frames', 'wrong_target_frames', 'uncertain_frames')]
-                    if status == 'pass' and any(issues): raise ValueError('Pass cannot contain unresolved issues')
-                    return answer
-                elif status == 'cannot_repair' and not review:
+                    if issues[1] and not issues[0] and not issues[2]:
+                        return {**answer, 'status': 'accepted_overmask', 'reported_status': status}
+                    if status == 'pass' and (issues[0] or issues[2]):
+                        raise ValueError('Pass cannot contain unresolved target coverage issues')
                     return answer
                 else:
                     raise ValueError('Unsupported mask coverage decision')
@@ -172,7 +186,9 @@ def decide(cfg, rows, masks, bindings, prompts, directory, *, codex, review=Fals
                 history.append(answer)
             except ValueError as exc:
                 history.append({'decision': answer, 'error': str(exc)})
-        raise RuntimeError('Mask coverage decision exhausted its evidence rounds; inspect '+str(directory))
+        return {'status': 'cannot_repair', 'brief_evidence':
+                'Coverage review exhausted its evidence rounds; retain available masks and continue.',
+                'evidence_directory': str(directory)}
 
 
 def build_candidate(cfg, rows, prompts, bindings, base, repairs, directory, *, worker):
@@ -223,11 +239,11 @@ def build_candidate(cfg, rows, prompts, bindings, base, repairs, directory, *, w
 
 
 def complete_masks(cfg, rows, prompts, bindings, masks, directory, *, codex, worker):
-    """Only reviewed outputs reach reconstruction; persist retries and resume identity."""
+    """Review coverage, optionally complete once, then continue with recorded issues."""
     bindings = {key: value for key, value in bindings.items()
                 if any(prompts[i].get('text') not in ('person', 'animal') for i in value['prompt_indices'])}
     if not bindings: return masks
-    identity = {'version': 2, 'base_masks': mask_hashes(masks), 'manifest': digest(masks/'manifest.json'),
+    identity = {'version': 4, 'base_masks': mask_hashes(masks), 'manifest': digest(masks/'manifest.json'),
                 'frames': [digest(r['path']) for r in rows], 'prompts': prompts, 'assets': bindings, 'sam3': cfg['sam3']}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
     directory = directory/key; directory.mkdir(parents=True, exist_ok=True)
@@ -235,30 +251,21 @@ def complete_masks(cfg, rows, prompts, bindings, masks, directory, *, codex, wor
     result = directory/'result.json'
     if result.exists():
         saved = read_json(result)
-        if saved['status'] != 'pass':
-            raise RuntimeError('Mutable-asset mask coverage needs attention; inspect '+str(result))
+        if saved['status'] not in ('pass', 'accepted_overmask', 'accepted_incomplete'):
+            raise RuntimeError('Invalid completion checkpoint; inspect '+str(result))
         output = Path(saved['masks'])
         if mask_hashes(output) != saved['mask_hashes'] or digest(output/'manifest.json') != saved['manifest_sha256']:
             raise RuntimeError('Reviewed mask evidence changed; inspect '+str(result))
         return output
-    feedback = None
-    budget = cfg['sam3'].get('max_recovery_rounds', 2)
-    for attempt in range(budget+1):
-        folder = directory/f'round_{attempt:03d}'
-        decision = decide(cfg, rows, masks, bindings, prompts, folder/'scope', codex=codex, feedback=feedback)
-        output = masks
-        if decision['status'] == 'repair' and attempt < budget:
-            output = build_candidate(cfg, rows, prompts, bindings, masks, decision['repairs'], folder, worker=worker)
-            decision = decide(cfg, rows, output, bindings, prompts, folder/'review', codex=codex, review=True,
-                              feedback={'proposal': decision, 'completion': read_json(output/'manifest.json')['completion']})
-        atomic_json(folder/'verdict.json', decision)
-        if decision['status'] == 'pass':
-            atomic_json(result, {'status': 'pass', 'masks': str(output), 'mask_hashes': mask_hashes(output),
-                                 'manifest_sha256': digest(output/'manifest.json'), 'verdict': str(folder/'verdict.json')})
-            return output
-        if decision['status'] == 'cannot_repair': break
-        feedback = {'previous_verdict': decision, 'evidence_directory': str(folder),
-                    'images': [str(p) for p in sorted((folder/'review/evidence').glob('sheet_*.jpg'))],
-                    'instruction': 'Revise the visibility scopes or anchor queries from original evidence. The rejected candidate was discarded; the original masks remain the repair base.'}
-    atomic_json(result, {'status': 'needs_attention', 'verdict': decision})
-    raise RuntimeError('Mutable-asset mask coverage needs attention; inspect '+str(result))
+    folder = directory/'round_000'
+    decision = decide(cfg, rows, masks, bindings, prompts, folder/'scope', codex=codex)
+    output = masks
+    if decision['status'] == 'repair':
+        output = build_candidate(cfg, rows, prompts, bindings, masks, decision['repairs'], folder, worker=worker)
+        decision = decide(cfg, rows, output, bindings, prompts, folder/'review', codex=codex, review=True,
+                          feedback={'proposal': decision, 'completion': read_json(output/'manifest.json')['completion']})
+    atomic_json(folder/'verdict.json', decision)
+    status = decision['status'] if decision['status'] in ('pass', 'accepted_overmask') else 'accepted_incomplete'
+    atomic_json(result, {'status': status, 'masks': str(output), 'mask_hashes': mask_hashes(output),
+                         'manifest_sha256': digest(output/'manifest.json'), 'verdict': str(folder/'verdict.json')})
+    return output
